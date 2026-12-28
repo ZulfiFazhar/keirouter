@@ -306,9 +306,9 @@ func (s *Server) delete9routerRows(ctx context.Context, opts n9routerImportOptio
 	if opts.Settings {
 		// Settings are keyed, not prefixed; reset the imported keys so the
 		// incoming blob lands cleanly.
-		for _, k := range []string{endpointSettingsKey, "auth.password_hash"} {
-			_ = s.settings.Delete(ctx, k)
-		}
+		// The password hash stays: import9routerPassword only replaces the
+		// default, and a missing hash would re-seed it on the next start.
+		_ = s.settings.Delete(ctx, endpointSettingsKey)
 		_, _ = s.db.SQL().ExecContext(ctx,
 			"DELETE FROM settings WHERE key LIKE '"+providerRoutingPrefix+"%'")
 		s.db.InvalidateSettingsCache()

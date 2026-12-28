@@ -463,7 +463,7 @@ function ForeignImportSettings() {
               <CheckOption checked={sqliteOptions.proxy_pools} onChange={(v) => setSection("proxy_pools", v)} label="Proxy pools" hint="Cloudflare and HTTP proxies" />
               <CheckOption checked={sqliteOptions.chains} onChange={(v) => setSection("chains", v)} label="Routing chains" hint="Combos become chains" />
               <CheckOption checked={sqliteOptions.settings} onChange={(v) => setSection("settings", v)} label="Settings" hint="Token saver and routing strategy" />
-              <CheckOption checked={sqliteOptions.password} onChange={(v) => setSection("password", v)} label="Dashboard password" hint="Replaces yours; you sign in again" />
+              <CheckOption checked={sqliteOptions.password} onChange={(v) => setSection("password", v)} label="Dashboard password" hint="Only if yours is still the default" />
             </div>
           </fieldset>
 
