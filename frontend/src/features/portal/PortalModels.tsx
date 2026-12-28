@@ -3,9 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { ProviderLogo } from "../../components/ProviderLogo";
 import { CopyButton } from "../../components/ui/code-block";
 import { Button, EmptyState, Input, Select } from "../../components/ui";
-import { MODEL_KINDS, fetchPortalModels, groupModels, pageGroups, providerOf } from "./models";
+import { MODEL_KINDS, fetchPortalModels, groupModels, pageGroups, pageItems, providerOf } from "./models";
+import { cn } from "@/lib/utils";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZES = [20, 50, 100];
+const PAGE_BUTTON = "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 text-[12.5px] font-medium tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
+const PAGE_IDLE = "border-transparent text-fg-muted hover:bg-hover hover:text-fg";
 const providerLabel = (provider: string) => (provider === "combo" ? "Chains" : provider);
 
 export function PortalModels({ apiKey }: { apiKey: string }) {
@@ -13,13 +16,14 @@ export function PortalModels({ apiKey }: { apiKey: string }) {
   const [kind, setKind] = useState("");
   const [provider, setProvider] = useState("");
   const [wanted, setWanted] = useState(1);
+  const [size, setSize] = useState(PAGE_SIZES[0]);
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["portal-models", apiKey],
     queryFn: () => fetchPortalModels(apiKey),
     staleTime: 60_000,
   });
   const groups = useMemo(() => groupModels(data ?? [], query, kind, provider), [data, query, kind, provider]);
-  const { page, pages, total, groups: shown } = pageGroups(groups, wanted, PAGE_SIZE);
+  const { page, pages, total, groups: shown } = pageGroups(groups, wanted, size);
   const providers = useMemo(() => [...new Set((data ?? []).map(providerOf))].sort(), [data]);
   // Changing a filter starts again from the first page.
   const filter = (set: (value: string) => void) => (value: string) => {
@@ -90,17 +94,49 @@ export function PortalModels({ apiKey }: { apiKey: string }) {
         </section>
       ))}
 
-      {pages > 1 && (
-        <nav aria-label="Model pages" className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[12.5px] tabular-nums text-fg-muted" aria-live="polite">
-            {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total} models
-          </p>
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" disabled={page === 1} onClick={() => setWanted(page - 1)}>Previous</Button>
-            <span className="text-[12.5px] tabular-nums text-fg-muted">Page {page} of {pages}</span>
-            <Button variant="secondary" size="sm" disabled={page === pages} onClick={() => setWanted(page + 1)}>Next</Button>
+      {total > PAGE_SIZES[0] && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12.5px] text-fg-muted">
+            <label className="flex items-center gap-2">
+              Show
+              <Select
+                value={size}
+                onChange={(e) => {
+                  setSize(Number(e.target.value));
+                  setWanted(1);
+                }}
+                className="h-8 w-20 tabular-nums"
+              >
+                {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+              </Select>
+            </label>
+            <p className="tabular-nums" aria-live="polite">
+              {(page - 1) * size + 1}–{Math.min(page * size, total)} of {total} models
+            </p>
           </div>
-        </nav>
+          {pages > 1 && (
+            <nav aria-label="Model pages" className="flex flex-wrap items-center gap-1">
+              <button type="button" className={cn(PAGE_BUTTON, PAGE_IDLE)} disabled={page === 1} onClick={() => setWanted(page - 1)}>Previous</button>
+              {pageItems(page, pages).map((item, i) =>
+                item === "gap" ? (
+                  <span key={`gap-${i}`} aria-hidden="true" className="inline-flex h-8 w-8 items-center justify-center text-[12.5px] text-fg-muted">…</span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-label={`Page ${item}`}
+                    aria-current={item === page ? "page" : undefined}
+                    className={cn(PAGE_BUTTON, item === page ? "border-line bg-surface text-fg shadow-paper" : PAGE_IDLE)}
+                    onClick={() => setWanted(item)}
+                  >
+                    {item}
+                  </button>
+                ),
+              )}
+              <button type="button" className={cn(PAGE_BUTTON, PAGE_IDLE)} disabled={page === pages} onClick={() => setWanted(page + 1)}>Next</button>
+            </nav>
+          )}
+        </div>
       )}
     </div>
   );

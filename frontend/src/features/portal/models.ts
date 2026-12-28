@@ -46,6 +46,15 @@ export function pageGroups(groups: { provider: string; models: PortalModel[] }[]
   return { page, pages, total, groups: out };
 }
 
+/** Page buttons to show: first, last and the neighbours of the current one. */
+export function pageItems(page: number, pages: number): (number | "gap")[] {
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  if (pages <= 7) return range(1, pages);
+  if (page <= 4) return [...range(1, 5), "gap", pages];
+  if (page >= pages - 3) return [1, "gap", ...range(pages - 4, pages)];
+  return [1, "gap", ...range(page - 1, page + 1), "gap", pages];
+}
+
 /** Groups matching models by provider; chains ("combo") come first. */
 export function groupModels(models: PortalModel[], query: string, kind: string, only = "") {
   const needle = query.trim().toLowerCase();

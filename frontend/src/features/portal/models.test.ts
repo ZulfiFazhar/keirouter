@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupModels, mergeModels, pageGroups, type PortalModel } from "./models";
+import { groupModels, mergeModels, pageGroups, pageItems, type PortalModel } from "./models";
 
 const chat: PortalModel = { id: "openai/gpt-4o", owned_by: "openai", provider: "openai", kind: "llm", name: "GPT-4o" };
 const image: PortalModel = { id: "openai/gpt-image-1", owned_by: "openai", provider: "openai", kind: "image" };
@@ -53,5 +53,18 @@ describe("pageGroups", () => {
   it("stays in range when the list shrinks", () => {
     expect(pageGroups(groups, 9, 2).page).toBe(2);
     expect(pageGroups([], 3, 2)).toEqual({ page: 1, pages: 1, total: 0, groups: [] });
+  });
+});
+
+describe("pageItems", () => {
+  it("lists every page when there are few", () => {
+    expect(pageItems(1, 3)).toEqual([1, 2, 3]);
+    expect(pageItems(4, 7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it("keeps seven slots so the buttons don't move while paging", () => {
+    expect(pageItems(1, 12)).toEqual([1, 2, 3, 4, 5, "gap", 12]);
+    expect(pageItems(6, 12)).toEqual([1, "gap", 5, 6, 7, "gap", 12]);
+    expect(pageItems(12, 12)).toEqual([1, "gap", 8, 9, 10, 11, 12]);
   });
 });
