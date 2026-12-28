@@ -199,3 +199,41 @@ func TestSessionCookieSecureFlag(t *testing.T) {
 		})
 	}
 }
+
+func TestChangePasswordRequiresCurrent(t *testing.T) {
+	srv := newAuthGateway(t, config.Default())
+
+	post := func(path, body string, c *http.Cookie) *http.Response {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodPost, srv.URL+path, strings.NewReader(body))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/json")
+		if c != nil {
+			req.AddCookie(c)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = resp.Body.Close() })
+		return resp
+	}
+	login := func(password string) *http.Response {
+		return post("/api/auth/login", `{"password":"`+password+`"}`, nil)
+	}
+
+	session := findCookie(login(auth.DefaultPassword).Cookies(), sessionCookie)
+	require.NotNil(t, session)
+	change := func(body string) int {
+		return post("/api/auth/password", body, session).StatusCode
+	}
+
+	// Onboarding: the default password needs no current_password.
+	require.Equal(t, http.StatusOK, change(`{"new_password":"first-secret"}`))
+
+	// Afterwards it does, and rejection is 400 so the dashboard keeps the session.
+	require.Equal(t, http.StatusBadRequest, change(`{"new_password":"second-secret"}`))
+	require.Equal(t, http.StatusBadRequest, change(`{"current_password":"wrong","new_password":"second-secret"}`))
+	require.Equal(t, http.StatusOK, login("first-secret").StatusCode)
+
+	require.Equal(t, http.StatusOK, change(`{"current_password":"first-secret","new_password":"second-secret"}`))
+	require.Equal(t, http.StatusOK, login("second-secret").StatusCode)
+}

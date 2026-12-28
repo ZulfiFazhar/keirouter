@@ -92,10 +92,21 @@ func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		NewPassword string `json:"new_password"`
+		CurrentPassword string `json:"current_password"`
+		NewPassword     string `json:"new_password"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
+	}
+	// The seeded default is public, so onboarding does not ask for it again.
+	// Any other password must be proven: a session alone cannot replace it.
+	if !s.auth.UsingDefaultPassword(r.Context()) {
+		ok, err := s.auth.VerifyPassword(r.Context(), body.CurrentPassword)
+		if err != nil || !ok {
+			// 400, not 401: the dashboard treats 401 as a lost session.
+			writeError(w, http.StatusBadRequest, "current password is incorrect")
+			return
+		}
 	}
 	if err := s.auth.SetPassword(r.Context(), body.NewPassword); err != nil {
 		writeError(w, http.StatusBadRequest, sanitizeError(s.log, err, "password change failed"))
