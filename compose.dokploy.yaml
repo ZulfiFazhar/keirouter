@@ -1,10 +1,17 @@
+# Builds from source on the server.
 # Dokploy: Compose service with Compose Path ./compose.dokploy.yaml.
 # Set KEIROUTER_MASTER_KEY in the Environment tab (openssl rand -base64 32),
 # then add a domain for service "keirouter", port 20180.
 services:
   keirouter:
-    image: ${KEIROUTER_IMAGE:-ghcr.io/zulfifazhar/keirouter:latest}
-    pull_policy: always
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      args:
+        VERSION: ${KEIROUTER_VERSION:-dev}
+        SOURCE_COMMIT: ${SOURCE_COMMIT:-}
+    image: keirouter:dokploy
+    pull_policy: build
     restart: unless-stopped
     expose:
       - "20180"

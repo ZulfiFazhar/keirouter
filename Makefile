@@ -13,6 +13,12 @@ BACKEND_DIR := backend
 FRONTEND_DIR := frontend
 BIN := keirouter
 
+# Container registry target for `make ghcr`. Override on the command line.
+IMAGE ?= ghcr.io/zulfifazhar/keirouter
+TAG ?= latest
+PLATFORM ?= linux/amd64
+SHA_TAG = sha-$(shell git rev-parse --short HEAD)$(shell git diff --quiet HEAD || echo -dirty)
+
 # ANSI colors for terminal output.
 C_RESET  := \033[0m
 C_BOLD   := \033[1m
@@ -21,7 +27,7 @@ C_GREEN  := \033[32m
 C_YELLOW := \033[33m
 C_CYAN   := \033[36m
 
-.PHONY: dev backend frontend build build-backend build-frontend test vet hooks bootstrap install setup quickstart clean docker
+.PHONY: dev backend frontend build build-backend build-frontend test vet hooks bootstrap install setup quickstart clean docker ghcr
 
 ## dev: run backend and frontend concurrently; Ctrl-C stops both.
 ##      The backend starts first; frontend waits until the backend is healthy
@@ -93,6 +99,17 @@ bootstrap:
 ## docker: build the production image.
 docker:
 	docker build -f deploy/Dockerfile -t keirouter:latest .
+
+## ghcr: build locally and push to GHCR as $(TAG) and sha-<commit>.
+##       Needs `docker login ghcr.io` with a write:packages token.
+##       Usage: make ghcr [TAG=staging] [PLATFORM=linux/arm64] [IMAGE=...]
+ghcr:
+	docker buildx build -f deploy/Dockerfile \
+		--platform $(PLATFORM) \
+		--build-arg VERSION=$(SHA_TAG) \
+		--label org.opencontainers.image.source=https://github.com/ZulfiFazhar/keirouter \
+		-t $(IMAGE):$(TAG) -t $(IMAGE):$(SHA_TAG) \
+		--push .
 
 ## clean: remove build artifacts.
 clean:
