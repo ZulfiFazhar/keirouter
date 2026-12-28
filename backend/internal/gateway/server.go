@@ -357,6 +357,7 @@ func (s *Server) routes() chi.Router {
 		// Self-service key usage (token budget + cost trace).
 		r.Get("/v1/keys/me/usage", s.handleKeyUsage)
 		r.Get("/v1/playground/models", s.handleKeyPlaygroundModels)
+		r.Get("/v1/cli-tools", s.handleKeyCLITools)
 	})
 
 	// Public portal endpoints (no auth required)
