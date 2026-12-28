@@ -1,0 +1,19 @@
+# Dokploy: Compose service with Compose Path ./compose.dokploy.yaml.
+# Set KEIROUTER_MASTER_KEY in the Environment tab (openssl rand -base64 32),
+# then add a domain for service "keirouter", port 20180.
+services:
+  keirouter:
+    image: ${KEIROUTER_IMAGE:-ghcr.io/zulfifazhar/keirouter:latest}
+    pull_policy: always
+    restart: unless-stopped
+    expose:
+      - "20180"
+    volumes:
+      - keirouter-data:/data
+    environment:
+      KEIROUTER_SECURITY__MASTER_KEY: ${KEIROUTER_MASTER_KEY:?KEIROUTER_MASTER_KEY is required}
+      KEIROUTER_SECURITY__TRUST_FORWARDED_HEADERS: "true"
+      KEIROUTER_LOG__FORMAT: json
+
+volumes:
+  keirouter-data:
