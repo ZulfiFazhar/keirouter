@@ -358,6 +358,8 @@ export function SaveBar({
   onSave,
   error,
   saveLabel = "Save changes",
+  idleLabel = "All changes saved",
+  canSave = true,
 }: {
   dirty: boolean;
   saving: boolean;
@@ -365,6 +367,10 @@ export function SaveBar({
   onSave: () => void;
   error?: string;
   saveLabel?: string;
+  /** Status shown while nothing has been edited. */
+  idleLabel?: string;
+  /** False while the edited values aren't ready to be saved. */
+  canSave?: boolean;
 }) {
   return (
     // Phones: status on its own line, then full-width buttons with Save on top.
@@ -373,15 +379,15 @@ export function SaveBar({
         role="status"
         className={cn("min-w-0 break-words text-[12.5px] sm:mr-auto", error && !saving ? "text-bad" : "text-fg-muted")}
       >
-        {saving ? "Saving…" : error ? `Couldn't save: ${error}` : dirty ? "Unsaved changes" : "All changes saved"}
+        {saving ? "Saving…" : error ? `Couldn't save: ${error}` : dirty ? "Unsaved changes" : idleLabel}
       </span>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         {dirty && !saving && (
-          <Button variant="ghost" onClick={onDiscard} className="w-full sm:w-auto">
+          <Button type="button" variant="ghost" onClick={onDiscard} className="w-full sm:w-auto">
             Discard
           </Button>
         )}
-        <Button disabled={!dirty || saving} onClick={onSave} className="w-full sm:w-auto">
+        <Button type="button" disabled={!dirty || !canSave || saving} onClick={onSave} className="w-full sm:w-auto">
           {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
           {saveLabel}
         </Button>

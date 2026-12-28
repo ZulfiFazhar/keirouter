@@ -1,12 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useState, type ChangeEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleArrowUp, ExternalLink, KeyRound, RefreshCw } from "lucide-react";
 import { api } from "../../lib/api";
 import { ChangelogMarkdown } from "../../components/ChangelogMarkdown";
 import { useUpdateInfo } from "../../components/UpdateNotification";
 import { useToast } from "../../components/Toast";
-import { Badge, Button, Input, Skeleton } from "../../components/ui";
-import { describedBy, SettingRow, SettingsCard } from "./shared";
+import { Badge, Button, Skeleton } from "../../components/ui";
+import { FormField, SaveBar, SettingsCard, inputClass } from "./shared";
 
 export function SystemTab() {
   return (
@@ -34,62 +34,96 @@ function PasswordSettings() {
     onError: (e: Error) => toast.error("Password change failed", e.message),
   });
 
+  const tooShort = next.length > 0 && next.length < 6;
   const mismatch = confirm.length > 0 && next !== confirm;
   const valid = current.length > 0 && next.length >= 6 && next === confirm;
+  const dirty = !!(current || next || confirm);
 
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = () => {
     if (valid && !save.isPending) save.mutate();
   };
 
+  const edit = (set: (value: string) => void) => (e: ChangeEvent<HTMLInputElement>) => {
+    set(e.target.value);
+    if (save.isError) save.reset();
+  };
+
+  const discard = () => {
+    setCurrent("");
+    setNext("");
+    setConfirm("");
+    save.reset();
+  };
+
   return (
-    <form onSubmit={onSubmit}>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
       <SettingsCard
         icon={KeyRound}
         title="Password"
-        description="Sessions that are already signed in stay signed in."
+        description="Sessions that are already signed in stay signed in"
         footer={
-          <div className="flex justify-end border-t border-line px-4 py-3">
-            <Button type="submit" disabled={!valid || save.isPending}>
-              {save.isPending ? "Changing…" : "Change password"}
-            </Button>
-          </div>
+          <SaveBar
+            dirty={dirty}
+            canSave={valid}
+            saving={save.isPending}
+            onDiscard={discard}
+            onSave={submit}
+            error={save.isError ? save.error.message : undefined}
+            idleLabel="No changes yet"
+            saveLabel="Change password"
+          />
         }
       >
-        <SettingRow label="Current password" controlId="password-current">
-          <Input
-            id="password-current"
-            type="password"
-            autoComplete="current-password"
-            value={current}
-            onChange={(e) => setCurrent(e.target.value)}
-          />
-        </SettingRow>
-        <SettingRow label="New password" description="At least 6 characters." controlId="password-new">
-          <Input
-            id="password-new"
-            type="password"
-            autoComplete="new-password"
-            aria-describedby={describedBy("password-new")}
-            value={next}
-            onChange={(e) => setNext(e.target.value)}
-          />
-        </SettingRow>
-        <SettingRow
-          label="Confirm new password"
-          controlId="password-confirm"
-          error={mismatch ? "Passwords don't match." : undefined}
-        >
-          <Input
-            id="password-confirm"
-            type="password"
-            autoComplete="new-password"
-            aria-invalid={mismatch || undefined}
-            aria-describedby={describedBy("password-confirm", { desc: false, error: mismatch && "yes" })}
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-          />
-        </SettingRow>
+        <div className="grid grid-cols-1 gap-4 px-4 py-4 sm:grid-cols-2">
+          <FormField label="Current password" htmlFor="password-current">
+            <input
+              id="password-current"
+              type="password"
+              autoComplete="current-password"
+              value={current}
+              onChange={edit(setCurrent)}
+              className={inputClass}
+            />
+          </FormField>
+        </div>
+        <div className="grid grid-cols-1 gap-4 px-4 py-4 sm:grid-cols-2">
+          <FormField
+            label="New password"
+            htmlFor="password-new"
+            hint="At least 6 characters."
+            error={tooShort ? "At least 6 characters." : undefined}
+          >
+            <input
+              id="password-new"
+              type="password"
+              autoComplete="new-password"
+              value={next}
+              onChange={edit(setNext)}
+              className={inputClass}
+            />
+          </FormField>
+          <FormField
+            label="Confirm new password"
+            htmlFor="password-confirm"
+            error={mismatch ? "Passwords don't match." : undefined}
+          >
+            <input
+              id="password-confirm"
+              type="password"
+              autoComplete="new-password"
+              value={confirm}
+              onChange={edit(setConfirm)}
+              className={inputClass}
+            />
+          </FormField>
+        </div>
+        {/* Lets Enter submit; the visible button lives in the save bar. */}
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </SettingsCard>
     </form>
   );
