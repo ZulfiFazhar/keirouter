@@ -47,7 +47,9 @@ func (p *Pipeline) mediaAttempts(ctx context.Context, opts MediaOptions) ([]disp
 	if len(opts.Targets) == 0 {
 		return nil, &core.ProviderError{Kind: core.ErrBadRequest, Message: "no routing targets resolved for model"}
 	}
-	if p.budget != nil {
+	// A pinned account means polling a job that was already submitted (and
+	// charged), so a spent budget must not withhold its result.
+	if p.budget != nil && opts.AccountID == "" {
 		if err := p.budget.CheckOrError(ctx, budgetScope(opts)); err != nil {
 			return nil, err
 		}
