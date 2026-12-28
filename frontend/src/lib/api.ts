@@ -413,6 +413,8 @@ export interface UsageSummary {
 
 export type UsageTerminalStatus = "success" | "cache_hit" | "blocked" | "failed" | "cancelled";
 export type UsageSource = "provider" | "estimated" | "cache" | "legacy" | "none";
+export type MediaPrice = { id: string; kind: string; name: string; provider: string; price_usd: number };
+
 export type PricingStatus = "priced" | "estimated" | "free" | "missing" | "partial" | "legacy" | "none" | "mixed";
 
 export interface ProviderUsage {
@@ -1990,6 +1992,10 @@ export const api = {
   tailscaleEnable: (sudoPassword?: string) =>
     request<TailscaleEnableResult>("POST", "/tunnel/tailscale-enable", sudoPassword ? { sudoPassword } : {}),
   tailscaleDisable: () => request<{ success: boolean }>("POST", "/tunnel/tailscale-disable"),
+
+  // Per-request prices for media models.
+  listMediaPrices: () => request<{ models: MediaPrice[] }>("GET", "/models/prices"),
+  setMediaPrice: (id: string, price_usd: number) => request<{ id: string }>("POST", "/models/prices", { id, price_usd }),
 
   // Model management.
   listDisabledModels: (providerAlias: string) =>

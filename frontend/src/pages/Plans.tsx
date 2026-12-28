@@ -10,6 +10,7 @@ import { PageHeader } from "../components/Layout";
 import { useToast } from "../components/Toast";
 import { Badge, Button, Input, Select, Skeleton, ErrorBanner, Toggle, Modal, SectionTitle, KpiGrid, Kpi, EmptyState } from "../components/ui";
 import { ICONS } from "../lib/icons";
+import { MediaPrices } from "./plans/MediaPrices";
 import { useConfirm } from "../components/ui/confirm-dialog";
 import {
   DropdownMenu,
@@ -128,7 +129,7 @@ const scopeKinds = [
 
 type ScopeKind = (typeof scopeKinds)[number]["value"];
 type ScopeFilter = "all" | ScopeKind;
-type Tab = "plans" | "budgets";
+type Tab = "plans" | "budgets" | "media";
 type BudgetModal = { mode: "create" } | { mode: "edit"; budget: BudgetStatus } | null;
 
 /** Display name for a budget's scope. The backend only resolves names for keys; for
@@ -159,7 +160,7 @@ export function PlansPage() {
   // /budgets opens on the budgets tab; /plans on plans. ?tab= overrides either.
   const defaultTab: Tab = location.pathname.startsWith("/budgets") ? "budgets" : "plans";
   const tabParam = params.get("tab");
-  const tab: Tab = tabParam === "plans" || tabParam === "budgets" ? tabParam : defaultTab;
+  const tab: Tab = tabParam === "plans" || tabParam === "budgets" || tabParam === "media" ? tabParam : defaultTab;
   const setTab = (t: Tab) =>
     setParams((p) => {
       if (t === defaultTab) p.delete("tab");
@@ -218,7 +219,9 @@ export function PlansPage() {
   const plansEmpty = !plans.isLoading && !plans.isError && planList.length === 0;
   const budgetsEmpty = !budgets.isLoading && !budgets.isError && budgetList.length === 0;
   const headerAction =
-    tab === "plans"
+    tab === "media"
+      ? undefined
+      : tab === "plans"
       ? !plansEmpty && (
           <Button onClick={() => setShowCreate(true)}>
             <Plus aria-hidden="true" />
@@ -235,6 +238,7 @@ export function PlansPage() {
   const tabs: [Tab, string, number | null][] = [
     ["plans", "Plans", plans.isLoading ? null : planList.length],
     ["budgets", "Budgets", budgets.isLoading ? null : budgetList.length],
+    ["media", "Media prices", null],
   ];
 
   const onTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -317,6 +321,7 @@ export function PlansPage() {
       </div>
 
       <div id={`plans-panel-${tab}`} role="tabpanel" aria-labelledby={`plans-tab-${tab}`}>
+        {tab === "media" && <MediaPrices />}
         {tab === "plans" && (
           <PlansPanel
             plans={planList}
