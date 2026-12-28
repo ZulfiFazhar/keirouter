@@ -112,10 +112,9 @@ export default function ModelPicker({
               >
                 <Mark model={m} className="mt-0.5" />
                 <span className="grid min-w-0 flex-1 gap-0.5">
-                  <span className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-2">
-                    <span className="truncate font-medium">{m.name}</span>
-                    {m.id !== m.name && <span className="truncate font-mono text-[12px] text-fg-muted">{m.id}</span>}
-                  </span>
+                  {/* Stacked and wrapping: live model ids are long and differ at the end. */}
+                  <span className="break-words font-medium">{m.name}</span>
+                  {m.id !== m.name && <span className="break-all font-mono text-[12px] text-fg-muted">{m.id}</span>}
                   <span className="text-[12px] text-fg-muted">{abilities(m)}</span>
                 </span>
                 <Check
