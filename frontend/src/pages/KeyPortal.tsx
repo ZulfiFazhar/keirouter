@@ -1,5 +1,6 @@
 import { useState, useEffect, useId, useMemo, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
+import { parsePortalCredential } from "../lib/portalAuth";
 import { useQuery } from "@tanstack/react-query";
 import { fetchKeyUsage, fetchKeyUsageById, APIError, type KeyUsageData, type PortalRecentRequest } from "../lib/api";
 import { useBranding } from "../contexts/BrandingContext";
@@ -40,11 +41,17 @@ type DailyPoint = NonNullable<KeyUsageData["daily"]>[number];
 type ModelRow = NonNullable<KeyUsageData["models"]>[number];
 type Budget = KeyUsageData["budgets"][number];
 
+const KEY_STORAGE = "keirouter.portal.key";
+
 export function KeyPortalPage() {
   const [params, setParams] = useSearchParams();
   const tabsId = useId();
   const activeId = params.get("id") || "";
-  const activeKey = params.get("key") || "";
+  const linkKey = params.get("key") || "";
+  // The secret lives in session storage, not the address bar, so it stays out of
+  // history, shared links and server logs.
+  const [storedKey, setStoredKey] = useState(() => linkKey || sessionStorage.getItem(KEY_STORAGE) || "");
+  const activeKey = activeId ? "" : linkKey || storedKey;
   const [apiKeyInput, setApiKeyInput] = useState(activeKey || activeId);
   const [selectedModel, setSelectedModel] = useState("");
   const [testPrompt, setTestPrompt] = useState("Say hello in one sentence");
@@ -55,16 +62,36 @@ export function KeyPortalPage() {
   const authValue = activeId || activeKey;
   const isIdMode = !!activeId;
 
+  // Move a key that arrived in a link out of the URL.
+  useEffect(() => {
+    if (!linkKey) return;
+    sessionStorage.setItem(KEY_STORAGE, linkKey);
+    setStoredKey(linkKey);
+    setParams(
+      (p) => {
+        p.delete("key");
+        return p;
+      },
+      { replace: true },
+    );
+  }, [linkKey, setParams]);
+
+  const rememberKey = (key: string) => {
+    if (key) sessionStorage.setItem(KEY_STORAGE, key);
+    else sessionStorage.removeItem(KEY_STORAGE);
+    setStoredKey(key);
+  };
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    const val = apiKeyInput.trim();
-    if (val) {
-      if (val.startsWith("sk-")) setParams({ key: val });
-      else setParams({ id: val });
-    }
+    const credential = parsePortalCredential(apiKeyInput);
+    if (!credential) return;
+    rememberKey(credential.kind === "key" ? credential.value : "");
+    setParams(credential.kind === "id" ? { id: credential.value } : {});
   };
 
   const handleLogout = () => {
+    rememberKey("");
     setParams({});
     setApiKeyInput("");
   };
@@ -352,7 +379,7 @@ function SignInScreen({ value, onChange, onSubmit }: { value: string; onChange: 
             type="password"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="sk-… or key_…"
+            placeholder="API key or key ID"
             className="font-mono"
             autoComplete="off"
             spellCheck={false}
