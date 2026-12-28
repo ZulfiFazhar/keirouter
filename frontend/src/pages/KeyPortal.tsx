@@ -7,6 +7,7 @@ import { PortalImages } from "../features/portal/PortalImages";
 import { PortalAudio } from "../features/portal/PortalAudio";
 import { PortalVideo } from "../features/portal/PortalVideo";
 import { PortalWeb } from "../features/portal/PortalWeb";
+import { PortalDocs } from "../features/portal/PortalDocs";
 import { useQuery } from "@tanstack/react-query";
 import { fetchKeyUsage, fetchKeyUsageById, APIError, type KeyUsageData, type PortalRecentRequest } from "../lib/api";
 import { useBranding } from "../contexts/BrandingContext";
@@ -38,7 +39,7 @@ const PERIODS = [
   { value: 90, label: "90d" },
 ];
 
-type PortalTab = "usage" | "models" | "playground" | "images" | "audio" | "video" | "web";
+type PortalTab = "usage" | "models" | "playground" | "images" | "audio" | "video" | "web" | "docs";
 const PORTAL_TABS: { value: PortalTab; label: string }[] = [
   { value: "usage", label: "Usage" },
   { value: "models", label: "Models" },
@@ -47,6 +48,7 @@ const PORTAL_TABS: { value: PortalTab; label: string }[] = [
   { value: "audio", label: "Audio" },
   { value: "video", label: "Video" },
   { value: "web", label: "Web" },
+  { value: "docs", label: "Docs" },
 ];
 type DailyPoint = NonNullable<KeyUsageData["daily"]>[number];
 type ModelRow = NonNullable<KeyUsageData["models"]>[number];
@@ -173,6 +175,8 @@ export function KeyPortalPage() {
   const body =
     tab === "models" ? (
       <PortalModels apiKey={activeKey} />
+    ) : tab === "docs" ? (
+      <PortalDocs apiKey={activeKey} />
     ) : tab === "video" ? (
       <PortalVideo apiKey={activeKey} keyId={d.key_id} />
     ) : tab === "web" ? (
