@@ -67,15 +67,17 @@ function PriceRow({ model }: { model: MediaPrice }) {
           <p className="break-all font-mono text-[11.5px] text-fg-muted">{model.id}</p>
         </div>
         <span className="w-28 text-[12px] text-fg-muted">{MODEL_KINDS[model.kind] ?? model.kind}</span>
-        <Input
-          inputMode="decimal"
-          aria-label={`Price in USD for ${model.id}`}
-          aria-invalid={invalid}
-          placeholder="Free"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          className="w-28 text-right tabular-nums"
-        />
+        <div className="w-28">
+          <Input
+            inputMode="decimal"
+            aria-label={`Price in USD for ${model.id}`}
+            aria-invalid={invalid}
+            placeholder="Free"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className="text-right tabular-nums"
+          />
+        </div>
         <Button type="submit" variant="secondary" size="sm" disabled={invalid || value === saved || save.isPending}>
           Save
         </Button>

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { parsePortalCredential } from "../lib/portalAuth";
 import { PortalModels } from "../features/portal/PortalModels";
 import { PortalChat } from "../features/portal/PortalChat";
+import { PortalImages } from "../features/portal/PortalImages";
 import { useQuery } from "@tanstack/react-query";
 import { fetchKeyUsage, fetchKeyUsageById, APIError, type KeyUsageData, type PortalRecentRequest } from "../lib/api";
 import { useBranding } from "../contexts/BrandingContext";
@@ -34,11 +35,12 @@ const PERIODS = [
   { value: 90, label: "90d" },
 ];
 
-type PortalTab = "usage" | "models" | "playground";
+type PortalTab = "usage" | "models" | "playground" | "images";
 const PORTAL_TABS: { value: PortalTab; label: string }[] = [
   { value: "usage", label: "Usage" },
   { value: "models", label: "Models" },
   { value: "playground", label: "Playground" },
+  { value: "images", label: "Images" },
 ];
 type DailyPoint = NonNullable<KeyUsageData["daily"]>[number];
 type ModelRow = NonNullable<KeyUsageData["models"]>[number];
@@ -165,6 +167,8 @@ export function KeyPortalPage() {
   const body =
     tab === "models" ? (
       <PortalModels apiKey={activeKey} />
+    ) : tab === "images" ? (
+      <PortalImages apiKey={activeKey} />
     ) : tab === "playground" ? (
       <PortalChat apiKey={activeKey} keyId={d.key_id} />
     ) : (
