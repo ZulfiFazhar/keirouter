@@ -82,6 +82,8 @@ func spaCSP(index []byte) string {
 		"script-src " + strings.Join(scriptSrc, " "),
 		"style-src 'self' 'unsafe-inline'",
 		"img-src * data: blob:",
+		// Speech playback: audio arrives from the API and plays from a blob.
+		"media-src 'self' blob:",
 		"font-src 'self' data:",
 		"connect-src 'self'",
 		"worker-src 'self' blob:",
