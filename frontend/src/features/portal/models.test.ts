@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupModels, mergeModels, type PortalModel } from "./models";
+import { groupModels, mergeModels, pageGroups, type PortalModel } from "./models";
 
 const chat: PortalModel = { id: "openai/gpt-4o", owned_by: "openai", provider: "openai", kind: "llm", name: "GPT-4o" };
 const image: PortalModel = { id: "openai/gpt-image-1", owned_by: "openai", provider: "openai", kind: "image" };
@@ -25,5 +25,33 @@ describe("groupModels", () => {
 
   it("searches id and name, ignoring case", () => {
     expect(groupModels([chat, image], "GPT-4O", "")).toEqual([{ provider: "openai", models: [chat] }]);
+  });
+});
+
+describe("provider filter", () => {
+  it("keeps one provider, chains counting as their own", () => {
+    expect(groupModels([chat, chain, image], "", "", "combo")).toEqual([{ provider: "combo", models: [chain] }]);
+  });
+});
+
+describe("pageGroups", () => {
+  const groups = groupModels([chat, chain, image], "", "", "");
+
+  it("cuts pages across providers and keeps each provider's total", () => {
+    expect(pageGroups(groups, 1, 2)).toEqual({
+      page: 1,
+      pages: 2,
+      total: 3,
+      groups: [
+        { provider: "combo", total: 1, models: [chain] },
+        { provider: "openai", total: 2, models: [chat] },
+      ],
+    });
+    expect(pageGroups(groups, 2, 2).groups).toEqual([{ provider: "openai", total: 2, models: [image] }]);
+  });
+
+  it("stays in range when the list shrinks", () => {
+    expect(pageGroups(groups, 9, 2).page).toBe(2);
+    expect(pageGroups([], 3, 2)).toEqual({ page: 1, pages: 1, total: 0, groups: [] });
   });
 });

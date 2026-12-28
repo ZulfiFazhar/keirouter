@@ -27,14 +27,34 @@ export function mergeModels(listings: PortalModel[][]): PortalModel[] {
   return [...byId.values()];
 }
 
+export const providerOf = (model: PortalModel) => model.provider || model.owned_by;
+
+/** One page of the grouped list; each group keeps its full model count. */
+export function pageGroups(groups: { provider: string; models: PortalModel[] }[], wanted: number, size: number) {
+  const total = groups.reduce((n, g) => n + g.models.length, 0);
+  const pages = Math.max(1, Math.ceil(total / size));
+  const page = Math.min(Math.max(1, wanted), pages);
+  let skip = (page - 1) * size;
+  let room = size;
+  const out: { provider: string; total: number; models: PortalModel[] }[] = [];
+  for (const { provider, models } of groups) {
+    const slice = models.slice(skip, skip + room);
+    skip = Math.max(0, skip - models.length);
+    room -= slice.length;
+    if (slice.length) out.push({ provider, total: models.length, models: slice });
+  }
+  return { page, pages, total, groups: out };
+}
+
 /** Groups matching models by provider; chains ("combo") come first. */
-export function groupModels(models: PortalModel[], query: string, kind: string) {
+export function groupModels(models: PortalModel[], query: string, kind: string, only = "") {
   const needle = query.trim().toLowerCase();
   const groups = new Map<string, PortalModel[]>();
   for (const model of models) {
     if (kind && model.kind !== kind) continue;
     if (needle && !`${model.id} ${model.name ?? ""}`.toLowerCase().includes(needle)) continue;
-    const provider = model.provider || model.owned_by;
+    const provider = providerOf(model);
+    if (only && provider !== only) continue;
     groups.set(provider, [...(groups.get(provider) ?? []), model]);
   }
   const rank = (provider: string) => (provider === "combo" ? "" : provider);
