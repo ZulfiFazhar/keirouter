@@ -35,11 +35,12 @@ import {
 } from "lucide-react";
 import { api, type Account, type Provider, type ProviderModel } from "../lib/api";
 import { cn } from "@/lib/utils";
-import { questionsToRows, rowsToQuestions, type QuestionRow, type QuestionType } from "../lib/systemone";
+import { questionsToRows, rowsToQuestions, type QuestionRow } from "../lib/systemone";
 import { ProviderLogo } from "../components/ProviderLogo";
 import { useToast } from "../components/Toast";
 import { CodeBlock } from "../components/ui/code-block";
 import { useConfirm } from "../components/ui/confirm-dialog";
+import { QuestionFields, SAMPLE_QUESTIONS, parseState, textareaClass } from "../components/SystemOneFields";
 import { Badge, Button, ErrorBanner, Glyph, Input, Kpi, KpiGrid, Modal, ModalFooter, SectionTitle, Select, Skeleton, TablePagination, Toggle, useClientPagination, EmptyState } from "../components/ui";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { Segmented } from "./settings/shared";
@@ -369,9 +370,6 @@ function FormField({
     </div>
   );
 }
-
-const textareaClass =
-  "w-full rounded-lg border border-input bg-surface px-3 py-2 text-[13px] leading-5 text-fg placeholder:text-fg-faint transition-colors hover:border-fg-faint focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function hostOf(url: string): string {
   try {
@@ -1349,25 +1347,8 @@ function FetchPlayground({ provider }: { provider: Provider }) {
 
 // ── System One
 
-const SAMPLE_QUESTIONS = JSON.stringify(
-  {
-    billing: { type: "noul", instructions: "Is this message about billing?" },
-    tone: { type: "choice", instructions: "What is the tone of this message?", criteria: { angry: "Upset or hostile", calm: "Neutral or polite" } },
-    urgency: { type: "score", instructions: "How urgent is this message?", criteria: ["Can wait", "Needs attention this week", "Needs attention today"] },
-  },
-  null,
-  2,
-);
 
 // parseState sends objects and arrays as JSON and anything else as plain text.
-function parseState(text: string): unknown {
-  try {
-    const value: unknown = JSON.parse(text);
-    return typeof value === "object" && value !== null ? value : text;
-  } catch {
-    return text;
-  }
-}
 
 function SystemOnePlayground({ provider, models }: { provider: Provider; models: ModelOption[] }) {
   const options = models.filter((m) => m.kind === "system_one");
@@ -1455,41 +1436,3 @@ function SystemOnePlayground({ provider, models }: { provider: Provider; models:
   );
 }
 
-function QuestionFields({ rows, onChange }: { rows: QuestionRow[]; onChange: (rows: QuestionRow[]) => void }) {
-  const update = (index: number, patch: Partial<QuestionRow>) => onChange(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
-  return (
-    <div className="space-y-3">
-      {rows.map((row, i) => (
-        <fieldset key={i} className="space-y-3 rounded-xl border border-line p-3">
-          <legend className="sr-only">Question {i + 1}</legend>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-2">
-            <FormField label="Name">
-              <Input value={row.id} onChange={(e) => update(i, { id: e.target.value })} placeholder="billing" className="font-mono" />
-            </FormField>
-            <FormField label="Type">
-              <Select value={row.type} onChange={(e) => update(i, { type: e.target.value as QuestionType })}>
-                <option value="noul">Yes / no (noul)</option>
-                <option value="choice">Choice</option>
-                <option value="score">Score</option>
-              </Select>
-            </FormField>
-            <Button variant="ghost" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label={`Remove question ${i + 1}`} title="Remove question" className="min-w-9 px-2">
-              <Trash2 aria-hidden="true" />
-            </Button>
-          </div>
-          <FormField label="Instructions">
-            <Input value={row.instructions} onChange={(e) => update(i, { instructions: e.target.value })} placeholder="What should the model decide?" />
-          </FormField>
-          {row.type !== "noul" && (
-            <FormField label={row.type === "choice" ? "Options (one per line, name: description)" : "Levels (one per line, lowest first)"}>
-              <textarea value={row.criteria} onChange={(e) => update(i, { criteria: e.target.value })} rows={3} className={textareaClass} />
-            </FormField>
-          )}
-        </fieldset>
-      ))}
-      <Button variant="ghost" onClick={() => onChange([...rows, { id: `question_${rows.length + 1}`, type: "noul", instructions: "", criteria: "" }])}>
-        Add question
-      </Button>
-    </div>
-  );
-}

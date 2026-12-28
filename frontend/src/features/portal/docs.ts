@@ -23,6 +23,12 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "GET", path: "/v1/videos/{id}", title: "Check a video (add model and account_id from the start response)" },
   { method: "POST", path: "/v1/search", title: "Web search", body: { model: "MODEL_ID", query: "KeiRouter" } },
   { method: "POST", path: "/v1/web/fetch", title: "Fetch a web page", body: { model: "MODEL_ID", url: "https://example.com" } },
+  {
+    method: "POST",
+    path: "/v1/systemone",
+    title: "System One: typed answers with probabilities",
+    body: { model: "MODEL_ID", state: "I was charged twice", questions: { billing: { type: "noul", instructions: "Is this about billing?" } } },
+  },
   { method: "GET", path: "/v1/keys/me/usage", title: "This key's usage and limits" },
 ];
 
