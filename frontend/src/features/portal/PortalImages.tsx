@@ -1,36 +1,23 @@
 import { useId, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Button, EmptyState, ErrorBanner, Select, Skeleton } from "../../components/ui";
+import { keyFetch } from "./api";
 import { imageSrc, type GeneratedImage } from "./images";
-
-type ImageModel = { id: string; name?: string; price_per_request_usd?: number };
-
-async function request<T>(apiKey: string, path: string, body?: unknown): Promise<T> {
-  const resp = await fetch(path, {
-    method: body ? "POST" : "GET",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok) throw new Error(data.error?.message || "The request didn't go through");
-  return data as T;
-}
+import { MediaModelSelect, useMediaModels } from "./MediaModelSelect";
 
 /** Image generation with the visitor's own API key. */
 export function PortalImages({ apiKey }: { apiKey: string }) {
   const uid = useId();
-  const models = useQuery({
-    queryKey: ["portal-image-models", apiKey],
-    queryFn: async () => (await request<{ data: ImageModel[] }>(apiKey, "/v1/models/image")).data,
-    staleTime: 60_000,
-  });
-  const [picked, setPicked] = useState("");
+  const models = useMediaModels(apiKey, "image");
   const [prompt, setPrompt] = useState("");
   const [count, setCount] = useState(1);
-  const model = models.data?.find((m) => m.id === picked) ?? models.data?.[0];
+  const model = models.model;
   const generate = useMutation({
-    mutationFn: () => request<{ data: GeneratedImage[] }>(apiKey, "/v1/images/generations", { model: model!.id, prompt, n: count }),
+    mutationFn: async () => {
+      const resp = await keyFetch(apiKey, "/v1/images/generations", { model: model!.id, prompt, n: count });
+      return (await resp.json()) as { data: GeneratedImage[] };
+    },
   });
 
   if (models.isLoading) return <Skeleton className="h-48 w-full rounded-2xl" />;
@@ -39,7 +26,6 @@ export function PortalImages({ apiKey }: { apiKey: string }) {
   }
   if (!model) return <EmptyState variant="card" title="No image models for this key" hint="Ask your provider which models it can use" />;
 
-  const price = model.price_per_request_usd;
   const images = (generate.data?.data ?? []).map(imageSrc).filter((src): src is string => src !== null);
 
   return (
@@ -51,13 +37,7 @@ export function PortalImages({ apiKey }: { apiKey: string }) {
           if (prompt.trim() && !generate.isPending) generate.mutate();
         }}
       >
-        <div className="space-y-1.5">
-          <label htmlFor={`${uid}-model`} className="block text-[12.5px] font-medium text-fg">Model</label>
-          <Select id={`${uid}-model`} value={model.id} onChange={(e) => setPicked(e.target.value)} className="h-9">
-            {models.data!.map((m) => <option key={m.id} value={m.id}>{m.id}</option>)}
-          </Select>
-          {!!price && <p className="text-[12px] text-fg-muted">${price} per image</p>}
-        </div>
+        <MediaModelSelect models={models.data ?? []} value={model} onChange={models.setPicked} unit="image" />
         <div className="space-y-1.5">
           <label htmlFor={`${uid}-prompt`} className="block text-[12.5px] font-medium text-fg">Prompt</label>
           <textarea
