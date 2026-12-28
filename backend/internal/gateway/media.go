@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/mydisha/keirouter/backend/internal/core"
 	"github.com/mydisha/keirouter/backend/internal/dispatch"
 	"github.com/mydisha/keirouter/backend/internal/httputil"
@@ -42,11 +43,13 @@ func (s *Server) mediaOptions(r *http.Request, model string) (pipeline.MediaOpti
 		return pipeline.MediaOptions{}, err
 	}
 	return pipeline.MediaOptions{
-		Targets:   resolved.Targets,
-		TenantID:  tenantID,
-		ProjectID: key.ProjectID,
-		APIKeyID:  key.ID,
-		Limits:    effectiveLimits,
+		Targets:    resolved.Targets,
+		TenantID:   tenantID,
+		ProjectID:  key.ProjectID,
+		APIKeyID:   key.ID,
+		RequestID:  chimiddleware.GetReqID(r.Context()),
+		ClientKind: detectClient(r),
+		Limits:     effectiveLimits,
 	}, nil
 }
 

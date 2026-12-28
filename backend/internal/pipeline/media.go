@@ -28,7 +28,10 @@ type MediaOptions struct {
 	TenantID  string
 	ProjectID string
 	APIKeyID  string
-	Limits    limits.EffectiveLimits
+	// RequestID and ClientKind label the usage record.
+	RequestID  string
+	ClientKind string
+	Limits     limits.EffectiveLimits
 	// AccountID pins operations tied to upstream state, such as polling an
 	// asynchronous video job, to the credential that created that state.
 	AccountID string
@@ -77,7 +80,9 @@ func (p *Pipeline) acquireMediaLimit(ctx context.Context, opts MediaOptions, est
 }
 
 // Embeddings runs an embeddings request with fallback.
-func (p *Pipeline) Embeddings(ctx context.Context, req *core.EmbeddingRequest, opts MediaOptions) (*core.EmbeddingResponse, string, error) {
+func (p *Pipeline) Embeddings(ctx context.Context, req *core.EmbeddingRequest, opts MediaOptions) (_ *core.EmbeddingResponse, _ string, err error) {
+	rec := p.startMedia(opts)
+	defer rec.done(ctx, &err)
 	attempts, err := p.mediaAttempts(ctx, opts)
 	if err != nil {
 		return nil, "", err
@@ -89,6 +94,7 @@ func (p *Pipeline) Embeddings(ctx context.Context, req *core.EmbeddingRequest, o
 	defer release(0)
 	var lastErr error
 	for _, a := range attempts {
+		rec.attempt = a
 		conn, ok := a.Conn.(core.MediaConnector)
 		if !ok {
 			lastErr = unsupported(a.Target.Provider, "embeddings")
@@ -105,13 +111,16 @@ func (p *Pipeline) Embeddings(ctx context.Context, req *core.EmbeddingRequest, o
 			continue
 		}
 		p.dispatcher.NoteSuccess(ctx, a.Target.Provider, a.Account.ID, a.Target.Model)
+		rec.usage = resp.Usage
 		return resp, a.Target.Provider, nil
 	}
 	return nil, "", orInternal(lastErr)
 }
 
 // GenerateImage runs an image-generation request with fallback.
-func (p *Pipeline) GenerateImage(ctx context.Context, req *core.ImageRequest, opts MediaOptions) (*core.ImageResponse, string, error) {
+func (p *Pipeline) GenerateImage(ctx context.Context, req *core.ImageRequest, opts MediaOptions) (_ *core.ImageResponse, _ string, err error) {
+	rec := p.startMedia(opts)
+	defer rec.done(ctx, &err)
 	attempts, err := p.mediaAttempts(ctx, opts)
 	if err != nil {
 		return nil, "", err
@@ -123,6 +132,7 @@ func (p *Pipeline) GenerateImage(ctx context.Context, req *core.ImageRequest, op
 	defer release(0)
 	var lastErr error
 	for _, a := range attempts {
+		rec.attempt = a
 		conn, ok := a.Conn.(core.ImageConnector)
 		if !ok {
 			lastErr = unsupported(a.Target.Provider, "image generation")
@@ -145,7 +155,9 @@ func (p *Pipeline) GenerateImage(ctx context.Context, req *core.ImageRequest, op
 }
 
 // Transcribe runs a speech-to-text request with fallback.
-func (p *Pipeline) Transcribe(ctx context.Context, req *core.TranscriptionRequest, opts MediaOptions) (*core.TranscriptionResponse, string, error) {
+func (p *Pipeline) Transcribe(ctx context.Context, req *core.TranscriptionRequest, opts MediaOptions) (_ *core.TranscriptionResponse, _ string, err error) {
+	rec := p.startMedia(opts)
+	defer rec.done(ctx, &err)
 	attempts, err := p.mediaAttempts(ctx, opts)
 	if err != nil {
 		return nil, "", err
@@ -157,6 +169,7 @@ func (p *Pipeline) Transcribe(ctx context.Context, req *core.TranscriptionReques
 	defer release(0)
 	var lastErr error
 	for _, a := range attempts {
+		rec.attempt = a
 		conn, ok := a.Conn.(core.TranscriptionConnector)
 		if !ok {
 			lastErr = unsupported(a.Target.Provider, "transcription")
@@ -179,7 +192,9 @@ func (p *Pipeline) Transcribe(ctx context.Context, req *core.TranscriptionReques
 }
 
 // Synthesize runs a text-to-speech request with fallback.
-func (p *Pipeline) Synthesize(ctx context.Context, req *core.SpeechRequest, opts MediaOptions) (*core.SpeechResponse, string, error) {
+func (p *Pipeline) Synthesize(ctx context.Context, req *core.SpeechRequest, opts MediaOptions) (_ *core.SpeechResponse, _ string, err error) {
+	rec := p.startMedia(opts)
+	defer rec.done(ctx, &err)
 	attempts, err := p.mediaAttempts(ctx, opts)
 	if err != nil {
 		return nil, "", err
@@ -191,6 +206,7 @@ func (p *Pipeline) Synthesize(ctx context.Context, req *core.SpeechRequest, opts
 	defer release(0)
 	var lastErr error
 	for _, a := range attempts {
+		rec.attempt = a
 		conn, ok := a.Conn.(core.SpeechConnector)
 		if !ok {
 			lastErr = unsupported(a.Target.Provider, "speech synthesis")
@@ -213,7 +229,9 @@ func (p *Pipeline) Synthesize(ctx context.Context, req *core.SpeechRequest, opts
 }
 
 // Search runs a web-search request with fallback.
-func (p *Pipeline) Search(ctx context.Context, req *core.SearchRequest, opts MediaOptions) (*core.SearchResponse, string, error) {
+func (p *Pipeline) Search(ctx context.Context, req *core.SearchRequest, opts MediaOptions) (_ *core.SearchResponse, _ string, err error) {
+	rec := p.startMedia(opts)
+	defer rec.done(ctx, &err)
 	attempts, err := p.mediaAttempts(ctx, opts)
 	if err != nil {
 		return nil, "", err
@@ -225,6 +243,7 @@ func (p *Pipeline) Search(ctx context.Context, req *core.SearchRequest, opts Med
 	defer release(0)
 	var lastErr error
 	for _, a := range attempts {
+		rec.attempt = a
 		conn, ok := a.Conn.(core.SearchConnector)
 		if !ok {
 			lastErr = unsupported(a.Target.Provider, "web search")
@@ -247,7 +266,9 @@ func (p *Pipeline) Search(ctx context.Context, req *core.SearchRequest, opts Med
 }
 
 // Fetch runs a web-fetch request with fallback.
-func (p *Pipeline) Fetch(ctx context.Context, req *core.FetchRequest, opts MediaOptions) (*core.FetchResponse, string, error) {
+func (p *Pipeline) Fetch(ctx context.Context, req *core.FetchRequest, opts MediaOptions) (_ *core.FetchResponse, _ string, err error) {
+	rec := p.startMedia(opts)
+	defer rec.done(ctx, &err)
 	attempts, err := p.mediaAttempts(ctx, opts)
 	if err != nil {
 		return nil, "", err
@@ -259,6 +280,7 @@ func (p *Pipeline) Fetch(ctx context.Context, req *core.FetchRequest, opts Media
 	defer release(0)
 	var lastErr error
 	for _, a := range attempts {
+		rec.attempt = a
 		conn, ok := a.Conn.(core.FetchConnector)
 		if !ok {
 			lastErr = unsupported(a.Target.Provider, "web fetch")
@@ -281,7 +303,9 @@ func (p *Pipeline) Fetch(ctx context.Context, req *core.FetchRequest, opts Media
 }
 
 // SystemOne runs a System One decision request with fallback.
-func (p *Pipeline) SystemOne(ctx context.Context, req *core.SystemOneRequest, opts MediaOptions) (*core.SystemOneResponse, string, error) {
+func (p *Pipeline) SystemOne(ctx context.Context, req *core.SystemOneRequest, opts MediaOptions) (_ *core.SystemOneResponse, _ string, err error) {
+	rec := p.startMedia(opts)
+	defer rec.done(ctx, &err)
 	attempts, err := p.mediaAttempts(ctx, opts)
 	if err != nil {
 		return nil, "", err
@@ -293,6 +317,7 @@ func (p *Pipeline) SystemOne(ctx context.Context, req *core.SystemOneRequest, op
 	defer release(0)
 	var lastErr error
 	for _, a := range attempts {
+		rec.attempt = a
 		conn, ok := a.Conn.(core.SystemOneConnector)
 		if !ok {
 			lastErr = unsupported(a.Target.Provider, "System One")
@@ -309,6 +334,8 @@ func (p *Pipeline) SystemOne(ctx context.Context, req *core.SystemOneRequest, op
 			continue
 		}
 		p.dispatcher.NoteSuccess(ctx, a.Target.Provider, a.Account.ID, a.Target.Model)
+		rec.usage = core.Usage{PromptTokens: resp.InputTokens, CompletionTokens: resp.OutputTokens,
+			TotalTokens: resp.InputTokens + resp.OutputTokens}
 		return resp, a.Target.Provider, nil
 	}
 	return nil, "", orInternal(lastErr)
@@ -319,7 +346,9 @@ func (p *Pipeline) SystemOne(ctx context.Context, req *core.SystemOneRequest, op
 // sent: a network error after submission may mean the job was created upstream,
 // so retrying could duplicate it. It only advances past attempts whose provider
 // lacks the capability (no request sent yet).
-func (p *Pipeline) GenerateVideo(ctx context.Context, req *core.VideoRequest, opts MediaOptions) (*core.VideoResponse, string, error) {
+func (p *Pipeline) GenerateVideo(ctx context.Context, req *core.VideoRequest, opts MediaOptions) (_ *core.VideoResponse, _ string, err error) {
+	rec := p.startMedia(opts)
+	defer rec.done(ctx, &err)
 	attempts, err := p.mediaAttempts(ctx, opts)
 	if err != nil {
 		return nil, "", err
@@ -331,6 +360,7 @@ func (p *Pipeline) GenerateVideo(ctx context.Context, req *core.VideoRequest, op
 	defer release(0)
 	var lastErr error
 	for _, a := range attempts {
+		rec.attempt = a
 		conn, ok := a.Conn.(core.VideoConnector)
 		if !ok {
 			lastErr = unsupported(a.Target.Provider, "video generation")
@@ -390,7 +420,9 @@ func (p *Pipeline) PollVideo(ctx context.Context, req *core.VideoStatusRequest, 
 
 // UnderstandImage runs an image-understanding (image-to-text) request with
 // fallback.
-func (p *Pipeline) UnderstandImage(ctx context.Context, req *core.ImageUnderstandingRequest, opts MediaOptions) (*core.ImageUnderstandingResponse, string, error) {
+func (p *Pipeline) UnderstandImage(ctx context.Context, req *core.ImageUnderstandingRequest, opts MediaOptions) (_ *core.ImageUnderstandingResponse, _ string, err error) {
+	rec := p.startMedia(opts)
+	defer rec.done(ctx, &err)
 	attempts, err := p.mediaAttempts(ctx, opts)
 	if err != nil {
 		return nil, "", err
@@ -402,6 +434,7 @@ func (p *Pipeline) UnderstandImage(ctx context.Context, req *core.ImageUnderstan
 	defer release(0)
 	var lastErr error
 	for _, a := range attempts {
+		rec.attempt = a
 		r := *req
 		r.Model = a.Target.Model
 		resp, callErr := understandImage(ctx, a, &r)
@@ -413,6 +446,7 @@ func (p *Pipeline) UnderstandImage(ctx context.Context, req *core.ImageUnderstan
 			continue
 		}
 		p.dispatcher.NoteSuccess(ctx, a.Target.Provider, a.Account.ID, a.Target.Model)
+		rec.usage = resp.Usage
 		return resp, a.Target.Provider, nil
 	}
 	return nil, "", orInternal(lastErr)
