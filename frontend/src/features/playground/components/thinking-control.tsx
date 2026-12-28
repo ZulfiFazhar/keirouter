@@ -90,12 +90,18 @@ export default function ThinkingControl({
         <DropdownMenuSeparator />
         <DropdownMenuRadioGroup value={current} onValueChange={(v) => onChange(v as Effort)}>
           {options.map((effort) => (
-            <DropdownMenuRadioItem key={effort} value={effort} className="items-start">
+            <DropdownMenuRadioItem
+              key={effort}
+              value={effort}
+              // Two lines of text: the row grows instead of keeping the menu's one-line height.
+              // The tinted row and accent bars mark the choice, so the menu's check mark is hidden.
+              className="h-auto items-start py-2 data-[state=checked]:bg-brand-soft [&>span.ml-auto]:hidden [@media(pointer:coarse)]:h-auto"
+            >
               <span className="grid flex-1 gap-0.5">
                 <span className="font-medium">{EFFORT_LABELS[effort]}</span>
                 <span className="text-xs text-pretty text-fg-muted">{EFFORT_HINTS[effort]}</span>
               </span>
-              <EffortBars level={EFFORT_BARS[effort]} className="mt-1 text-fg-muted" />
+              <EffortBars level={EFFORT_BARS[effort]} className={cn("mt-1", effort === current ? "!text-brand-ink" : "text-fg-muted")} />
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
