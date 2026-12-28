@@ -10,6 +10,7 @@ import (
 	"github.com/mydisha/keirouter/backend/internal/connectors"
 	"github.com/mydisha/keirouter/backend/internal/core"
 	"github.com/mydisha/keirouter/backend/internal/identity"
+	"github.com/mydisha/keirouter/backend/internal/store"
 	"github.com/mydisha/keirouter/backend/internal/transform"
 )
 
@@ -74,7 +75,12 @@ type playgroundModel struct {
 // handlePlaygroundModels lists the chains and connected chat models, as
 // /v1/models does, with the playground's controls per model.
 func (s *Server) handlePlaygroundModels(w http.ResponseWriter, r *http.Request) {
-	entries := s.targetableModels(r.Context(), adminTenant)
+	// The admin has no key restrictions; this only drops disabled models.
+	entries, err := s.restrictToKey(r.Context(), store.APIKey{TenantID: adminTenant}, s.targetableModels(r.Context(), adminTenant))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to list models")
+		return
+	}
 	out := make([]playgroundModel, 0, len(entries))
 	for _, e := range entries {
 		if e.Kind != string(core.ServiceLLM) {

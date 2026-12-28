@@ -45,12 +45,12 @@ func (s *Server) handleListModels(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": data})
 }
 
-// restrictToKey drops the entries the key's model restrictions would reject, so
-// a listing never offers a model that a request would answer with 403.
+// restrictToKey drops the entries a request from this key would refuse: disabled
+// models, and models outside the key's restrictions.
 func (s *Server) restrictToKey(ctx context.Context, key store.APIKey, data []modelEntry) ([]modelEntry, error) {
 	allowed, err := s.identity.Keys().GetAllowedModels(ctx, key.ID)
-	if err != nil || len(allowed) == 0 {
-		return data, err
+	if err != nil {
+		return nil, err
 	}
 	kept := make([]modelEntry, 0, len(data))
 	for _, entry := range data {
@@ -59,9 +59,11 @@ func (s *Server) restrictToKey(ctx context.Context, key store.APIKey, data []mod
 		if err != nil {
 			continue
 		}
-		if slices.ContainsFunc(resolved.Targets, func(t dispatch.Target) bool {
-			return modelMatchesAny(t.Model, allowed)
-		}) {
+		targets := s.enabledTargets(ctx, resolved.Targets)
+		if len(allowed) > 0 {
+			targets = slices.DeleteFunc(targets, func(t dispatch.Target) bool { return !modelMatchesAny(t.Model, allowed) })
+		}
+		if len(targets) > 0 {
 			kept = append(kept, entry)
 		}
 	}

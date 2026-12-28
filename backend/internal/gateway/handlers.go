@@ -224,7 +224,7 @@ func (s *Server) serveChat(w http.ResponseWriter, r *http.Request, dialect core.
 		if len(filtered) == 0 {
 			tr.reject(http.StatusForbidden,
 				fmt.Sprintf("Rejected · key %q may not use %q", key.Name, req.Model), "",
-				"The key's model restrictions exclude every target of this model. Allow the model on the Keys page or use another key.")
+				"Every target of this model is disabled on its provider page or excluded by the key's model restrictions.")
 			writeDialectError(w, dialect, http.StatusForbidden, "access denied: this API key is not permitted to use model "+req.Model)
 			return
 		}
@@ -1099,6 +1099,7 @@ func isClientDisconnect(err error) bool {
 // the given API key is allowed to access. Returns empty slice if no target
 // matches the key's model access policy.
 func (s *Server) filterAllowedTargets(ctx context.Context, keyID string, targets []dispatch.Target) ([]dispatch.Target, error) {
+	targets = s.enabledTargets(ctx, targets)
 	keys := s.identity.Keys()
 	allowed, err := keys.GetAllowedModels(ctx, keyID)
 	if err != nil {
