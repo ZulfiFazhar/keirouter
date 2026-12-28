@@ -6,7 +6,7 @@ import { useBranding } from "../contexts/BrandingContext";
 import { AlertCircle, AlertTriangle, CalendarDays, Key, Loader2, LogOut, RefreshCw, Send, type LucideIcon } from "lucide-react";
 import { Button, Input, Select, Badge, Glyph, Kpi, KpiGrid, SectionTitle, Skeleton, TablePagination, useClientPagination, EmptyState } from "../components/ui";
 import { ICONS } from "../lib/icons";
-import { BrandMark } from "../components/BrandMark";
+import { BrandLockup } from "../components/BrandLockup";
 import { ProviderLogo } from "../components/ProviderLogo";
 import { ChartCard, TimeBars, dayLabel, type TimeSeriesDef } from "../components/charts/TimeSeries";
 import { cn } from "@/lib/utils";
@@ -244,7 +244,7 @@ function PortalShell({ identity, actions, children }: { identity?: ReactNode; ac
     <div className="min-h-screen bg-canvas">
       <header className="sticky top-0 z-10 border-b border-line bg-surface">
         <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-3 px-4 sm:px-6">
-          <BrandLockup />
+          <PortalBrand />
           <span className="hidden h-4 w-px bg-line sm:block" aria-hidden="true" />
           <span className="hidden text-[13px] text-fg-muted sm:inline">Usage portal</span>
           <div className="ml-auto flex min-w-0 items-center gap-2">
@@ -258,17 +258,16 @@ function PortalShell({ identity, actions, children }: { identity?: ReactNode; ac
   );
 }
 
-// Custom logos render as-is; the built-in identity is the mark plus the name.
-function BrandLockup({ large }: { large?: boolean }) {
-  const { branding, logoSrc } = useBranding();
-  const name = branding.name || "KeiRouter";
-  if (branding.logo_url) {
-    return <img src={logoSrc} alt={name} className={cn("w-auto object-contain", large ? "h-12 max-w-[200px]" : "h-6 max-w-[140px]")} />;
-  }
+function PortalBrand({ large }: { large?: boolean }) {
+  const { branding } = useBranding();
   return (
     <span className="inline-flex shrink-0 items-center gap-2">
-      <BrandMark size={large ? 26 : 22} />
-      <span className={cn("font-medium tracking-[-0.01em] text-fg", large ? "text-[16px]" : "text-[14px]")}>{name}</span>
+      <BrandLockup
+        name={branding.name || "KeiRouter"}
+        logoUrl={branding.logo_url}
+        size={large ? 26 : 22}
+        nameClassName={cn("tracking-[-0.01em]", large ? "text-[16px]" : "text-[14px]")}
+      />
     </span>
   );
 }
@@ -339,7 +338,7 @@ function SignInScreen({ value, onChange, onSubmit }: { value: string; onChange: 
   return (
     <CenteredScreen>
       <div className="mb-6 flex flex-col items-center text-center">
-        <BrandLockup large />
+        <PortalBrand large />
         <h1 className="mt-4 text-lg font-medium tracking-tight text-fg">View your key's usage</h1>
         {branding.tagline && <p className="mt-1 text-sm text-fg-muted">{branding.tagline}</p>}
       </div>

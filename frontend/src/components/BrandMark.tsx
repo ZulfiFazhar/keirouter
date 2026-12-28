@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 // BrandMark is the built-in KeiRouter mark: an ink tile with a "K" drawn as a
 // routing fork, ending in two nodes. White-label installs replace it with
-// their own logo image (see Layout's SidebarBrand). The orange node
+// their own logo image (see BrandLockup). The orange node
 // (secondary-500) is the one sanctioned use of the brand orange. Source art
 // lives in assets/brand/keirouter-mark.svg; keep the geometry in sync.
 export function BrandMark({ size = 22, className }: { size?: number; className?: string }) {

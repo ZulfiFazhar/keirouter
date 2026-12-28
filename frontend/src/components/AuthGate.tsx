@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { WifiOff } from "lucide-react";
 import { api, fetchPortalBranding } from "../lib/api";
 import { Button, Glyph, Input, Spinner } from "./ui";
-import { BrandMark } from "./BrandMark";
+import { BrandLockup } from "./BrandLockup";
 
 // AuthGate gates the dashboard behind a login, and surfaces a one-time
 // onboarding step that nudges the operator off the default password.
@@ -24,7 +24,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return (
       <AuthShell>
         <div className="px-6 py-7 text-center">
-          <AuthGateLogo className="mx-auto h-8 object-contain" />
+          <AuthGateLogo />
           <div role="alert">
             <Glyph icon={WifiOff} size="lg" tone="bad" className="mx-auto mt-6" />
             <h1 className="mt-3 text-[15px] font-medium tracking-[-0.01em] text-fg">
@@ -76,22 +76,16 @@ function AuthShell({ children, wide = false }: { children: ReactNode; wide?: boo
   );
 }
 
-function AuthGateLogo({ className }: { className?: string }) {
+function AuthGateLogo() {
   const { data } = useQuery({
     queryKey: ["portal-branding"],
     queryFn: fetchPortalBranding,
     staleTime: 5 * 60_000,
     retry: false,
   });
-  if (data?.logo_url) {
-    return <img src={data.logo_url} alt={data.name || "KeiRouter"} className={className} />;
-  }
-  // Built-in identity: the mark plus the configured name as text, so the
-  // login screen matches the sidebar instead of a raster wordmark.
   return (
     <span className="inline-flex items-center gap-2.5">
-      <BrandMark size={26} />
-      <span className="text-[16px] font-medium tracking-[-0.01em] text-fg">{data?.name || "KeiRouter"}</span>
+      <BrandLockup name={data?.name || "KeiRouter"} logoUrl={data?.logo_url} size={26} nameClassName="text-[16px] tracking-[-0.01em]" />
     </span>
   );
 }
@@ -128,7 +122,7 @@ function LoginScreen() {
     <AuthShell>
       <div className="px-5 pb-6 pt-7 sm:px-6">
         <div className="flex flex-col items-center text-center">
-          <AuthGateLogo className="h-8 object-contain" />
+          <AuthGateLogo />
           <h1 className="mt-5 text-[15px] font-medium tracking-[-0.01em] text-fg">Sign in to your dashboard</h1>
         </div>
         <form
@@ -210,7 +204,7 @@ function OnboardingScreen() {
   return (
     <AuthShell wide>
       <div className="px-5 pb-6 pt-7 sm:px-6">
-        <AuthGateLogo className="h-8 object-contain" />
+        <AuthGateLogo />
         <h1 className="mt-5 text-[15px] font-medium tracking-[-0.01em] text-fg">Welcome to <AuthGateName /></h1>
         <p className="mt-1 text-[13px] leading-5 text-fg-muted">
           You're signed in with the default password. Set a new one to open the dashboard.

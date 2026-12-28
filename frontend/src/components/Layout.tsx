@@ -35,7 +35,7 @@ import { api } from "../lib/api";
 import { cn } from "@/lib/utils";
 import { useBranding } from "../contexts/BrandingContext";
 import { useTheme, type Theme } from "./ThemeProvider";
-import { BrandMark } from "./BrandMark";
+import { BrandLockup } from "./BrandLockup";
 import { UpdateNotification } from "./UpdateNotification";
 import { NavIndicator } from "./NavIndicator";
 import { ThemeToggle } from "./ThemeToggle";
@@ -505,14 +505,7 @@ function SidebarBrand({ collapsed, drawer }: { collapsed: boolean; drawer: boole
       aria-label={collapsed ? name : undefined}
       className={cn("mx-2.5 mt-2 flex h-12 shrink-0 items-center gap-2.5 rounded-lg px-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring", drawer && "mr-12")}
     >
-      {branding.logo_url && !collapsed ? (
-        <img src={branding.logo_url} alt={name} className="h-7 max-w-[150px] object-contain object-left" />
-      ) : (
-        <>
-          <BrandMark />
-          {!collapsed && <span className="text-[15px] font-medium tracking-[-0.02em] text-fg">{name}</span>}
-        </>
-      )}
+      <BrandLockup name={name} logoUrl={branding.logo_url} hideName={collapsed} nameClassName="text-[15px] tracking-[-0.02em]" />
       {info.data?.version && !collapsed && (
         <span className="ml-auto font-mono text-[11px] text-fg-faint">{shortVersion(info.data.version)}</span>
       )}
@@ -599,14 +592,7 @@ function TopBar({
       {/* Phones: the product identity, since the sidebar is hidden. From sm:
           where you are, in sentence case. */}
       <Link to="/" className="flex min-w-0 items-center gap-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden">
-        {branding.logo_url ? (
-          <img src={branding.logo_url} alt={name} className="h-6 max-w-[120px] object-contain object-left" />
-        ) : (
-          <>
-            <BrandMark />
-            <span className="truncate text-[14px] font-medium text-fg">{name}</span>
-          </>
-        )}
+        <BrandLockup name={name} logoUrl={branding.logo_url} nameClassName="text-[14px]" />
       </Link>
       {section && (
         <p className="hidden min-w-0 items-center gap-1.5 truncate text-[13px] sm:flex">
