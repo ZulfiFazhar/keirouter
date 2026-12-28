@@ -76,10 +76,31 @@ type playgroundModel struct {
 // /v1/models does, with the playground's controls per model.
 func (s *Server) handlePlaygroundModels(w http.ResponseWriter, r *http.Request) {
 	// The admin has no key restrictions; this only drops disabled models.
-	entries, err := s.restrictToKey(r.Context(), store.APIKey{TenantID: adminTenant}, s.targetableModels(r.Context(), adminTenant))
+	out, err := s.playgroundModels(r.Context(), store.APIKey{TenantID: adminTenant})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list models")
 		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"models": out, "key_name": identity.PlaygroundKeyName})
+}
+
+// handleKeyPlaygroundModels is the same listing for the key portal: only what
+// the calling API key may use.
+func (s *Server) handleKeyPlaygroundModels(w http.ResponseWriter, r *http.Request) {
+	key, _ := authedKey(r.Context())
+	out, err := s.playgroundModels(r.Context(), key)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to list models")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"models": out})
+}
+
+// playgroundModels lists the chat models key can call, with their controls.
+func (s *Server) playgroundModels(ctx context.Context, key store.APIKey) ([]playgroundModel, error) {
+	entries, err := s.restrictToKey(ctx, key, s.targetableModels(ctx, tenantOf(key)))
+	if err != nil {
+		return nil, err
 	}
 	out := make([]playgroundModel, 0, len(entries))
 	for _, e := range entries {
@@ -107,5 +128,5 @@ func (s *Server) handlePlaygroundModels(w http.ResponseWriter, r *http.Request) 
 		}
 		out = append(out, m)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"models": out, "key_name": identity.PlaygroundKeyName})
+	return out, nil
 }
