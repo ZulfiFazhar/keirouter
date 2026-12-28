@@ -2,8 +2,11 @@ package gateway
 
 import (
 	"context"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -79,11 +82,16 @@ func (s *Server) targetableModels(ctx context.Context, tenantID string) []modelE
 	// accounts, fetch the live catalog and merge (live models supplement, not
 	// replace, the static catalog).
 	liveModels := s.fetchLiveModels(ctx, tenantID)
-	for provider, models := range liveModels {
+	// Sorted so the listing keeps the same order between requests.
+	for _, provider := range slices.Sorted(maps.Keys(liveModels)) {
 		if !usableProviders[provider] {
 			continue
 		}
-		for _, lm := range models {
+		for _, lm := range liveModels[provider] {
+			// The cached slice is shared, so default the kind on the copy.
+			if lm.Kind == "" {
+				lm.Kind = core.ServiceLLM
+			}
 			caps, source := capabilityPayload(provider, lm.ID, lm.Kind)
 			data = appendModelEntry(data, seen, modelEntry{
 				ID:           provider + "/" + lm.ID,
@@ -142,49 +150,61 @@ func (s *Server) handleListModelsByKind(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]any{"object": "list", "kind": kindParam, "data": data})
 }
 
-// fetchLiveModels queries providers that support live model discovery, using
-// the first connected account's credentials. Returns a map of provider →
-// models. Errors are silently skipped (live discovery is best-effort).
+// discoveryWait bounds how long a model listing waits for upstreams on a cold
+// cache. A slower provider keeps fetching and appears on the next listing.
+const discoveryWait = 5 * time.Second
+
+// fetchLiveModels asks every connected provider that can list its models for
+// them, concurrently. It shares the provider page's cache, keyed by account.
 func (s *Server) fetchLiveModels(ctx context.Context, tenantID string) map[string][]connectors.ModelSpec {
 	if s.accounts == nil || s.vault == nil {
 		return nil
 	}
-	result := map[string][]connectors.ModelSpec{}
+	accs, err := s.accounts.ListByTenant(ctx, tenantID)
+	if err != nil {
+		return nil
+	}
 
-	// Check each provider that has a live model source.
-	for provider, src := range map[string]connectors.LiveModelSource{
-		"kiro": connectors.GetLiveModelSource("kiro"),
-	} {
+	// First usable account per provider.
+	chosen := map[string]store.Account{}
+	for _, a := range accs {
+		if _, ok := chosen[a.Provider]; !ok && !a.Disabled && !a.NeedsReconnect {
+			chosen[a.Provider] = a
+		}
+	}
+
+	var (
+		mu     sync.Mutex
+		wg     sync.WaitGroup
+		result = map[string][]connectors.ModelSpec{}
+	)
+	for provider, acc := range chosen {
+		src := connectors.GetLiveModelSource(provider)
 		if src == nil {
-			continue
-		}
-		accs, err := s.accounts.ListByProvider(ctx, tenantID, provider)
-		if err != nil || len(accs) == 0 {
-			continue
-		}
-		// Use the first non-disabled account.
-		var acc store.Account
-		for _, a := range accs {
-			if !a.Disabled && !a.NeedsReconnect {
-				acc = a
-				break
-			}
-		}
-		if acc.ID == "" {
 			continue
 		}
 		creds, err := s.vault.Open(acc)
 		if err != nil {
 			continue
 		}
-		probeCtx, cancel := context.WithTimeout(s.accountEgressContext(ctx, acc), 10*time.Second)
-		models, err := src.ListModels(probeCtx, creds)
-		cancel()
-		if err != nil || len(models) == 0 {
-			continue
-		}
-		result[provider] = models
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			key := provider + "\x00" + acc.ID + "\x00" + acc.UpdatedAt.String()
+			models, _ := s.liveModels.list(s.accountEgressContext(ctx, acc), key, false, discoveryWait, func(ctx context.Context) ([]connectors.ModelSpec, error) {
+				ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				defer cancel()
+				return src.ListModels(ctx, creds)
+			})
+			if len(models) == 0 {
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			result[provider] = models
+		}()
 	}
+	wg.Wait()
 	return result
 }
 
