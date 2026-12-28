@@ -1784,8 +1784,11 @@ export const api = {
       { password },
     ),
   logout: () => request<{ ok: boolean }>("POST", "/auth/logout"),
-  changePassword: (newPassword: string) =>
-    request<{ ok: boolean }>("POST", "/auth/password", { new_password: newPassword }),
+  changePassword: (newPassword: string, currentPassword?: string) =>
+    request<{ ok: boolean }>("POST", "/auth/password", {
+      new_password: newPassword,
+      current_password: currentPassword,
+    }),
   completeOnboarding: () => request<{ ok: boolean }>("POST", "/auth/onboarding/complete"),
 
   providers: () => request<{ providers: Provider[] }>("GET", "/providers"),
