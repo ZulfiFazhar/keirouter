@@ -1,6 +1,7 @@
 import { useState, useEffect, useId, useMemo, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { parsePortalCredential } from "../lib/portalAuth";
+import { PortalModels } from "../features/portal/PortalModels";
 import { useQuery } from "@tanstack/react-query";
 import { fetchKeyUsage, fetchKeyUsageById, APIError, type KeyUsageData, type PortalRecentRequest } from "../lib/api";
 import { useBranding } from "../contexts/BrandingContext";
@@ -32,9 +33,10 @@ const PERIODS = [
   { value: 90, label: "90d" },
 ];
 
-type PortalTab = "usage" | "playground";
+type PortalTab = "usage" | "models" | "playground";
 const PORTAL_TABS: { value: PortalTab; label: string }[] = [
   { value: "usage", label: "Usage" },
+  { value: "models", label: "Models" },
   { value: "playground", label: "Playground" },
 ];
 type DailyPoint = NonNullable<KeyUsageData["daily"]>[number];
@@ -147,7 +149,9 @@ export function KeyPortalPage() {
 
   const d = data!;
   const canPlay = !isIdMode && !!activeKey && !!d.allowed_models && d.allowed_models.length > 0;
-  const tab: PortalTab = canPlay && params.get("tab") === "playground" ? "playground" : "usage";
+  // Listing models needs the key itself, so shared id links stay usage only.
+  const tabs = PORTAL_TABS.filter((t) => t.value === "usage" || (t.value === "models" ? !!activeKey : canPlay));
+  const tab: PortalTab = tabs.find((t) => t.value === params.get("tab"))?.value ?? "usage";
   const setTab = (t: PortalTab) =>
     setParams(
       (p) => {
@@ -161,15 +165,17 @@ export function KeyPortalPage() {
   const onTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    const i = PORTAL_TABS.findIndex((t) => t.value === tab);
-    const n = PORTAL_TABS.length;
+    const i = tabs.findIndex((t) => t.value === tab);
+    const n = tabs.length;
     const next = event.key === "Home" ? 0 : event.key === "End" ? n - 1 : (i + (event.key === "ArrowRight" ? 1 : -1) + n) % n;
-    setTab(PORTAL_TABS[next].value);
-    document.getElementById(`${tabsId}-tab-${PORTAL_TABS[next].value}`)?.focus();
+    setTab(tabs[next].value);
+    document.getElementById(`${tabsId}-tab-${tabs[next].value}`)?.focus();
   };
 
   const body =
-    tab === "playground" ? (
+    tab === "models" ? (
+      <PortalModels apiKey={activeKey} />
+    ) : tab === "playground" ? (
       <PlaygroundSection
         allowedModels={d.allowed_models}
         activeKey={activeKey}
@@ -222,10 +228,10 @@ export function KeyPortalPage() {
         )}
       </div>
 
-      {canPlay ? (
+      {tabs.length > 1 ? (
         <>
           <div className="mb-5 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]" role="tablist" aria-label="Portal sections" onKeyDown={onTabKeyDown}>
-            {PORTAL_TABS.map(({ value, label }) => {
+            {tabs.map(({ value, label }) => {
               const active = tab === value;
               return (
                 <button

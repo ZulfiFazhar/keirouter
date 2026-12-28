@@ -14,6 +14,7 @@ import (
 	"github.com/mydisha/keirouter/backend/internal/capability"
 	"github.com/mydisha/keirouter/backend/internal/connectors"
 	"github.com/mydisha/keirouter/backend/internal/core"
+	"github.com/mydisha/keirouter/backend/internal/dispatch"
 	"github.com/mydisha/keirouter/backend/internal/store"
 )
 
@@ -36,7 +37,35 @@ type modelEntry struct {
 // client discover what it can pass in the `model` field.
 func (s *Server) handleListModels(w http.ResponseWriter, r *http.Request) {
 	key, _ := authedKey(r.Context())
-	writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": s.targetableModels(r.Context(), tenantOf(key))})
+	data, err := s.restrictToKey(r.Context(), key, s.targetableModels(r.Context(), tenantOf(key)))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "model access check failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": data})
+}
+
+// restrictToKey drops the entries the key's model restrictions would reject, so
+// a listing never offers a model that a request would answer with 403.
+func (s *Server) restrictToKey(ctx context.Context, key store.APIKey, data []modelEntry) ([]modelEntry, error) {
+	allowed, err := s.identity.Keys().GetAllowedModels(ctx, key.ID)
+	if err != nil || len(allowed) == 0 {
+		return data, err
+	}
+	kept := make([]modelEntry, 0, len(data))
+	for _, entry := range data {
+		// Resolve like a real request: a chain is usable if any target is.
+		resolved, err := resolveTargets(ctx, s.chains, s.aliases, s.latencyReader(), tenantOf(key), entry.ID)
+		if err != nil {
+			continue
+		}
+		if slices.ContainsFunc(resolved.Targets, func(t dispatch.Target) bool {
+			return modelMatchesAny(t.Model, allowed)
+		}) {
+			kept = append(kept, entry)
+		}
+	}
+	return kept, nil
 }
 
 // targetableModels lists the chains and the connected providers' models a
@@ -146,6 +175,11 @@ func (s *Server) handleListModelsByKind(w http.ResponseWriter, r *http.Request) 
 			Dimensions:   pm.Model.Dimensions,
 			Capabilities: &caps, CapabilitySource: source,
 		})
+	}
+	data, err := s.restrictToKey(r.Context(), key, data)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "model access check failed")
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"object": "list", "kind": kindParam, "data": data})
 }
