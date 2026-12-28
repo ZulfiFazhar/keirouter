@@ -31,7 +31,10 @@ type MediaOptions struct {
 	// RequestID and ClientKind label the usage record.
 	RequestID  string
 	ClientKind string
-	Limits     limits.EffectiveLimits
+	// UnitPrice returns the admin's per-request price in nanodollars for a
+	// model, 0 when unset.
+	UnitPrice func(provider, model string) int64
+	Limits    limits.EffectiveLimits
 	// AccountID pins operations tied to upstream state, such as polling an
 	// asynchronous video job, to the credential that created that state.
 	AccountID string
@@ -149,6 +152,7 @@ func (p *Pipeline) GenerateImage(ctx context.Context, req *core.ImageRequest, op
 			continue
 		}
 		p.dispatcher.NoteSuccess(ctx, a.Target.Provider, a.Account.ID, a.Target.Model)
+		rec.units = max(len(resp.Data), 1)
 		return resp, a.Target.Provider, nil
 	}
 	return nil, "", orInternal(lastErr)

@@ -127,6 +127,8 @@ type Tool struct {
 
 // RequestMetadata is router-internal context attached during the pipeline.
 type RequestMetadata struct {
+	// FlatCostNanos is the admin's per-request price for media requests.
+	FlatCostNanos int64
 	// ClientKind is the detected calling tool (claude-code, cursor, codex, ...).
 	ClientKind string
 	// ServiceTier is the OpenAI service tier requested ("flex", "priority");

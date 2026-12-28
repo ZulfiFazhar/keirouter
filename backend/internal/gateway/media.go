@@ -49,7 +49,10 @@ func (s *Server) mediaOptions(r *http.Request, model string) (pipeline.MediaOpti
 		APIKeyID:   key.ID,
 		RequestID:  chimiddleware.GetReqID(r.Context()),
 		ClientKind: detectClient(r),
-		Limits:     effectiveLimits,
+		UnitPrice: func(provider, model string) int64 {
+			return s.loadMediaPrices(r.Context(), provider)[model]
+		},
+		Limits: effectiveLimits,
 	}, nil
 }
 

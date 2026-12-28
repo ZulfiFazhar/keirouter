@@ -101,6 +101,8 @@ func (s *Server) mountAdmin(r chi.Router) {
 	r.Put("/models/alias", s.adminSetAlias)
 	r.Delete("/models/alias", s.adminDeleteAlias)
 
+	r.Get("/models/prices", s.adminListMediaPrices)
+	r.Post("/models/prices", s.adminSetMediaPrice)
 	r.Get("/models/disabled", s.adminListDisabledModels)
 	r.Post("/models/disabled", s.adminDisableModels)
 	r.Delete("/models/disabled", s.adminEnableModels)

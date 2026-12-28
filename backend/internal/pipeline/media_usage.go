@@ -17,10 +17,11 @@ type mediaRecord struct {
 	started time.Time
 	attempt dispatch.Attempt // last attempt tried; zero when rejected locally
 	usage   core.Usage
+	units   int // billable units; images for image generation, otherwise 1
 }
 
 func (p *Pipeline) startMedia(opts MediaOptions) *mediaRecord {
-	return &mediaRecord{p: p, opts: opts, started: time.Now()}
+	return &mediaRecord{p: p, opts: opts, started: time.Now(), units: 1}
 }
 
 // done persists the outcome. err points at the caller's named return so a
@@ -34,6 +35,10 @@ func (m *mediaRecord) done(ctx context.Context, err *error) {
 	if *err != nil {
 		status, errorKind = terminalStatusAndKind(*err)
 	}
+	var flat int64
+	if *err == nil && m.opts.UnitPrice != nil {
+		flat = m.opts.UnitPrice(attempt.Target.Provider, attempt.Target.Model) * int64(m.units)
+	}
 	elapsed := time.Since(m.started)
 	m.p.recordOutcomeWithTTFT(context.WithoutCancel(ctx), core.RequestMetadata{
 		RequestID:  m.opts.RequestID,
@@ -41,5 +46,7 @@ func (m *mediaRecord) done(ctx context.Context, err *error) {
 		TenantID:   m.opts.TenantID,
 		ProjectID:  m.opts.ProjectID,
 		APIKeyID:   m.opts.APIKeyID,
+
+		FlatCostNanos: flat,
 	}, attempt, m.usage, status, errorKind, false, elapsed, elapsed, 0, nil)
 }

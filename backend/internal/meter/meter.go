@@ -150,7 +150,9 @@ type Event struct {
 	CacheHit    bool
 	// ServiceTier is the OpenAI service tier the request ran under
 	// ("flex", "priority", "default"); flex and priority change the rates.
-	ServiceTier     string
+	ServiceTier string
+	// FlatCostNanos is a per-request price that replaces token pricing.
+	FlatCostNanos   int64
 	Latency         time.Duration // winning upstream attempt
 	EndToEndLatency time.Duration
 	TTFT            time.Duration
@@ -227,7 +229,12 @@ func (m *Meter) Record(ctx context.Context, ev Event) (int64, error) {
 		savedTokens += ev.HeadroomStats.TokensSaved
 	}
 	var cost CostBreakdown
-	if u.PromptTokens+u.CompletionTokens == 0 && !ev.CacheHit {
+	if ev.FlatCostNanos > 0 {
+		cost = CostBreakdown{
+			CostNanos: ev.FlatCostNanos, CostMicros: (ev.FlatCostNanos + 500) / 1000,
+			Pricing: PricingMatch{Status: "priced", Source: "custom", MatchKind: "exact", Key: ev.Provider + "/" + ev.Model},
+		}
+	} else if u.PromptTokens+u.CompletionTokens == 0 && !ev.CacheHit {
 		// A terminal request without upstream usage has no applicable price,
 		// including a nominally successful response whose provider omitted usage.
 		// Do not inflate coverage merely because the target exists in the catalog.

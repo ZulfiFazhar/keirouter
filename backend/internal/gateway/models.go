@@ -28,6 +28,7 @@ type modelEntry struct {
 	Kind             string                      `json:"kind,omitempty"`
 	Name             string                      `json:"name,omitempty"`
 	Dimensions       int                         `json:"dimensions,omitempty"`
+	PriceUSD         float64                     `json:"price_per_request_usd,omitempty"`
 	Capabilities     *modelCapabilities          `json:"capabilities,omitempty"`
 	CapabilitySource capability.CapabilitySource `json:"capability_source,omitempty"`
 }
@@ -175,6 +176,7 @@ func (s *Server) handleListModelsByKind(w http.ResponseWriter, r *http.Request) 
 			Kind:         string(pm.Model.Kind),
 			Name:         pm.Model.Name,
 			Dimensions:   pm.Model.Dimensions,
+			PriceUSD:     float64(s.loadMediaPrices(r.Context(), pm.Provider)[pm.Model.ID]) / 1e9,
 			Capabilities: &caps, CapabilitySource: source,
 		})
 	}

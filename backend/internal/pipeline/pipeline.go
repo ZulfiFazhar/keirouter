@@ -1965,6 +1965,7 @@ func (p *Pipeline) recordOutcomeWithTTFT(ctx context.Context, meta core.RequestM
 		ErrorKind:       errorKind,
 		Usage:           usage,
 		UsageSource:     string(usage.Source),
+		FlatCostNanos:   meta.FlatCostNanos,
 		CacheHit:        cacheHit,
 		ServiceTier:     meta.ServiceTier,
 		Latency:         upstreamLatency,
