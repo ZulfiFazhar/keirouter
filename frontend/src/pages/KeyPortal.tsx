@@ -2,11 +2,12 @@ import { useState, useEffect, useId, useMemo, type KeyboardEvent as ReactKeyboar
 import { useSearchParams } from "react-router-dom";
 import { parsePortalCredential } from "../lib/portalAuth";
 import { PortalModels } from "../features/portal/PortalModels";
+import { PortalChat } from "../features/portal/PortalChat";
 import { useQuery } from "@tanstack/react-query";
 import { fetchKeyUsage, fetchKeyUsageById, APIError, type KeyUsageData, type PortalRecentRequest } from "../lib/api";
 import { useBranding } from "../contexts/BrandingContext";
-import { AlertCircle, AlertTriangle, CalendarDays, Key, Loader2, LogOut, RefreshCw, Send, type LucideIcon } from "lucide-react";
-import { Button, Input, Select, Badge, Glyph, Kpi, KpiGrid, SectionTitle, Skeleton, TablePagination, useClientPagination, EmptyState } from "../components/ui";
+import { AlertCircle, AlertTriangle, CalendarDays, Key, LogOut, RefreshCw, type LucideIcon } from "lucide-react";
+import { Button, Input, Badge, Glyph, Kpi, KpiGrid, SectionTitle, Skeleton, TablePagination, useClientPagination, EmptyState } from "../components/ui";
 import { ICONS } from "../lib/icons";
 import { BrandLockup } from "../components/BrandLockup";
 import { ProviderLogo } from "../components/ProviderLogo";
@@ -55,10 +56,6 @@ export function KeyPortalPage() {
   const [storedKey, setStoredKey] = useState(() => linkKey || sessionStorage.getItem(KEY_STORAGE) || "");
   const activeKey = activeId ? "" : linkKey || storedKey;
   const [apiKeyInput, setApiKeyInput] = useState(activeKey || activeId);
-  const [selectedModel, setSelectedModel] = useState("");
-  const [testPrompt, setTestPrompt] = useState("Say hello in one sentence");
-  const [testResponse, setTestResponse] = useState<any>(null);
-  const [isTesting, setIsTesting] = useState(false);
   const [days, setDays] = useState(30);
 
   const authValue = activeId || activeKey;
@@ -106,12 +103,6 @@ export function KeyPortalPage() {
     refetchInterval: 30000,
   });
 
-  useEffect(() => {
-    if (data?.allowed_models?.length && !selectedModel) {
-      setSelectedModel(data.allowed_models[0]);
-    }
-  }, [data]);
-
   if (!authValue) {
     return <SignInScreen value={apiKeyInput} onChange={setApiKeyInput} onSubmit={handleLogin} />;
   }
@@ -148,9 +139,8 @@ export function KeyPortalPage() {
   }
 
   const d = data!;
-  const canPlay = !isIdMode && !!activeKey && !!d.allowed_models && d.allowed_models.length > 0;
-  // Listing models needs the key itself, so shared id links stay usage only.
-  const tabs = PORTAL_TABS.filter((t) => t.value === "usage" || (t.value === "models" ? !!activeKey : canPlay));
+  // Models and chat need the key itself, so shared id links stay usage only.
+  const tabs = activeKey ? PORTAL_TABS : PORTAL_TABS.filter((t) => t.value === "usage");
   const tab: PortalTab = tabs.find((t) => t.value === params.get("tab"))?.value ?? "usage";
   const setTab = (t: PortalTab) =>
     setParams(
@@ -176,18 +166,7 @@ export function KeyPortalPage() {
     tab === "models" ? (
       <PortalModels apiKey={activeKey} />
     ) : tab === "playground" ? (
-      <PlaygroundSection
-        allowedModels={d.allowed_models}
-        activeKey={activeKey}
-        selectedModel={selectedModel}
-        setSelectedModel={setSelectedModel}
-        testPrompt={testPrompt}
-        setTestPrompt={setTestPrompt}
-        testResponse={testResponse}
-        setTestResponse={setTestResponse}
-        isTesting={isTesting}
-        setIsTesting={setIsTesting}
-      />
+      <PortalChat apiKey={activeKey} keyId={d.key_id} />
     ) : (
       <div className="space-y-6">
         <BudgetNotice budgets={d.budgets ?? []} />
@@ -914,100 +893,6 @@ function optDetail(r: PortalRecentRequest, name: string): string {
     default:
       return name;
   }
-}
-
-// ── Playground ───────────────────────────────────────────────────────────────
-
-function PlaygroundSection({
-  allowedModels, activeKey, selectedModel, setSelectedModel, testPrompt, setTestPrompt,
-  testResponse, setTestResponse, isTesting, setIsTesting,
-}: {
-  allowedModels: string[]; activeKey: string; selectedModel: string; setSelectedModel: (v: string) => void;
-  testPrompt: string; setTestPrompt: (v: string) => void; testResponse: any; setTestResponse: (v: any) => void;
-  isTesting: boolean; setIsTesting: (v: boolean) => void;
-}) {
-  const uid = useId();
-  const send = () => {
-    setIsTesting(true);
-    setTestResponse(null);
-    fetch("/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${activeKey}` },
-      body: JSON.stringify({ model: selectedModel, messages: [{ role: "user", content: testPrompt }], stream: false }),
-    })
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.error) setTestResponse({ error: json.error.message || "Request failed" });
-        else setTestResponse(json);
-      })
-      .catch((err) => setTestResponse({ error: err.message }))
-      .finally(() => setIsTesting(false));
-  };
-
-  return (
-    <Panel icon={ICONS.prompt} title="Playground" className="max-w-3xl">
-      <form
-        className="space-y-4 p-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (selectedModel && testPrompt.trim() && !isTesting) send();
-        }}
-      >
-        <div className="space-y-1.5">
-          <label htmlFor={`${uid}-model`} className="block text-[12.5px] font-medium text-fg">Model</label>
-          <Select id={`${uid}-model`} value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)} className="h-9 font-mono">
-            {allowedModels.map((m) => <option key={m} value={m}>{m}</option>)}
-          </Select>
-        </div>
-        <div className="space-y-1.5">
-          <label htmlFor={`${uid}-prompt`} className="block text-[12.5px] font-medium text-fg">Prompt</label>
-          <textarea
-            id={`${uid}-prompt`}
-            value={testPrompt}
-            onChange={(e) => setTestPrompt(e.target.value)}
-            rows={4}
-            required
-            aria-describedby={`${uid}-note`}
-            className={cn("w-full resize-y rounded-lg border border-input bg-surface px-3 py-2 text-[13px] text-fg transition-[border-color,box-shadow] placeholder:text-fg-faint hover:border-fg-faint focus:border-ring", FOCUS_RING)}
-            placeholder="Enter your message…"
-          />
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <p id={`${uid}-note`} className="text-[12px] text-fg-muted">Counts toward this key's usage.</p>
-          <Button type="submit" className="w-full sm:w-auto" disabled={!selectedModel || !testPrompt.trim() || isTesting}>
-            {isTesting ? <><Loader2 className="animate-spin" aria-hidden="true" /> Sending…</> : <><Send aria-hidden="true" /> Send request</>}
-          </Button>
-        </div>
-      </form>
-
-      <div role="status" aria-live="polite" aria-busy={isTesting}>
-        {testResponse && (
-          <div className="border-t border-line bg-subtle px-4 py-3">
-            <div className="mb-2 flex items-center gap-2">
-              <h3 className="text-[12.5px] font-medium text-fg">Response</h3>
-              {testResponse.error ? <Badge tone="danger">Error</Badge> : testResponse.model && <span className="font-mono text-[12px] text-fg-muted">{testResponse.model}</span>}
-            </div>
-            {testResponse.error ? (
-              <p className="break-words text-[13px] text-bad">{testResponse.error}</p>
-            ) : (
-              <>
-                <div className="whitespace-pre-wrap break-words rounded-lg border border-line bg-surface px-3 py-2.5 text-[13px] leading-relaxed text-fg">
-                  {testResponse.choices?.[0]?.message?.content || "No response content"}
-                </div>
-                {testResponse.usage && (
-                  <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] tabular-nums text-fg-muted">
-                    <span>Prompt {testResponse.usage.prompt_tokens?.toLocaleString()}</span>
-                    <span>Completion {testResponse.usage.completion_tokens?.toLocaleString()}</span>
-                    <span>Total {testResponse.usage.total_tokens?.toLocaleString()} tokens</span>
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-        )}
-      </div>
-    </Panel>
-  );
 }
 
 // ── Loading ──────────────────────────────────────────────────────────────────

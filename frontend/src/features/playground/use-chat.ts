@@ -57,13 +57,24 @@ function sentence(text: string): string {
   return /[.!?]$/.test(capital) ? capital : `${capital}.`;
 }
 
-async function failureMessage(response: Response): Promise<PlaygroundError> {
+/** Who is reading the error: the admin, or a customer on the key portal. */
+export type Audience = "dashboard" | "portal";
+
+export async function failureMessage(response: Response, audience: Audience = "dashboard"): Promise<PlaygroundError> {
   const body = (await response.json().catch(() => null)) as {
     error?: { message?: string };
   } | null;
   const said = body?.error?.message;
+  // The server's own words are right for a model the key may not use and for
+  // an exhausted budget.
+  if (said && (said.startsWith("access denied") || said.includes("budget") || (audience === "portal" && response.status === 403))) {
+    return new PlaygroundError(sentence(said), response.status);
+  }
   switch (response.status) {
     case 401:
+      if (audience === "portal") {
+        return new PlaygroundError("This API key no longer works. Sign in again with a valid key.", 401);
+      }
       return new PlaygroundError("Your dashboard session ended. Sign in again, then resend.", 401);
     case 403:
       if (said) {
@@ -121,12 +132,15 @@ export function useChat({
   storageScope = "dashboard",
   models,
   skipOptionalSkills = false,
+  apiKey,
 }: {
   /** localStorage scope for the saved chats. */
   storageScope?: string;
   models: PlaygroundModel[];
   /** Sends X-KeiRouter-Skip-Skills, so optional skills are left out. */
   skipOptionalSkills?: boolean;
+  /** Key portal: call /v1 with this key instead of the dashboard session. */
+  apiKey?: string;
 }) {
   const fallbackModel = models[0]?.id ?? "";
   const [state, setState] = useState<PlaygroundState>(() => ({
@@ -313,10 +327,11 @@ export function useChat({
           ...(effortParam ? { reasoning_effort: effortParam } : {}),
           ...(format ? { response_format: format } : {}),
         });
-        const response = await fetch(PLAYGROUND_CHAT_URL, {
+        const response = await fetch(apiKey ? "/v1/chat/completions" : PLAYGROUND_CHAT_URL, {
           method: "POST",
           credentials: "same-origin",
           headers: {
+            ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
             "Content-Type": "application/json",
             Accept: "text/event-stream",
             ...(skipOptionalSkills ? { "X-KeiRouter-Skip-Skills": "1" } : {}),
@@ -326,7 +341,7 @@ export function useChat({
         });
         updateAssistant(conversation.id, reply.id, { requestId: response.headers.get("X-Request-Id") });
         if (!response.ok || !response.body) {
-          throw await failureMessage(response);
+          throw await failureMessage(response, apiKey ? "portal" : "dashboard");
         }
         await readChatStream(response.body, (delta) => {
           raw += delta.content;
@@ -377,7 +392,7 @@ export function useChat({
         setStreamingId((id) => (id === reply.id ? null : id));
       }
     },
-    [models, skipOptionalSkills, updateConversation, updateAssistant],
+    [models, apiKey, skipOptionalSkills, updateConversation, updateAssistant],
   );
 
   const send = useCallback(
