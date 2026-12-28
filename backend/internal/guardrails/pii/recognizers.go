@@ -350,7 +350,7 @@ func Recognize(text string, allowed map[Entity]bool, minScore float64) []Match {
 	lower := asciiLower(view)
 	digits := maxDigitRun(view)
 	var out []Match
-	for _, rec := range defaultRecognizers {
+	for _, rec := range recognizers() {
 		if len(allowed) > 0 && !allowed[rec.Entity] {
 			continue
 		}

@@ -41,6 +41,9 @@ type Service struct {
 	// authFlight collapses concurrent cache misses for one key into a single
 	// database lookup.
 	authFlight singleflight.Group
+
+	// settings holds the configurable key prefix; nil means the default.
+	settings *store.SettingsRepo
 }
 
 // authCacheEntry holds a cached authentication result.
@@ -105,7 +108,7 @@ func (s *Service) Create(ctx context.Context, tenantID, projectID, name string) 
 // The caller is responsible for inserting Issued.Record into the store,
 // typically inside a transaction when co-creating related resources.
 func (s *Service) Generate(tenantID, projectID, name string) (Issued, error) {
-	gen, err := crypto.GenerateAPIKey()
+	gen, err := crypto.GenerateAPIKeyWithPrefix(s.KeyPrefix(context.Background()))
 	if err != nil {
 		return Issued{}, err
 	}

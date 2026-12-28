@@ -9,6 +9,7 @@ import { ErrorBanner, Skeleton } from "../components/ui";
 import { SavingTab } from "./settings/SavingTab";
 import { NetworkTab, RoutingTab } from "./settings/RoutingNetworkTabs";
 import { BrandingTab } from "./settings/BrandingTab";
+import { KeyPrefixCard } from "./settings/KeyPrefixCard";
 import { ImportExportTab } from "./settings/DataTab";
 import { SystemTab } from "./settings/SystemTab";
 
@@ -261,7 +262,12 @@ export function SettingsPage() {
             )}
           </>
         )}
-        {tab === "branding" && <BrandingTab />}
+        {tab === "branding" && (
+          <div className="space-y-4">
+            <BrandingTab />
+            <KeyPrefixCard />
+          </div>
+        )}
         {tab === "import-export" && <ImportExportTab />}
         {tab === "system" && <SystemTab />}
       </div>

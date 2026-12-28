@@ -12,7 +12,6 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/mydisha/keirouter/backend/internal/clitools"
-	"github.com/mydisha/keirouter/backend/internal/crypto"
 )
 
 // cliToolSettingsView is the connection stored in a tool's config, as shown to
@@ -47,7 +46,7 @@ func (s *Server) handleCLITools(w http.ResponseWriter, r *http.Request) {
 	baseURL := s.publicBaseURL(r)
 	model := r.URL.Query().Get("model")
 	statuses := s.cliTools.DetectAll(r.Context(), s.cliToolHome)
-	snippets := snippetsByID(baseURL, model)
+	snippets := snippetsByID(baseURL, model, s.cliKeyExample(r.Context()))
 
 	tools := make([]cliToolView, 0, len(statuses))
 	for _, st := range statuses {
@@ -68,7 +67,7 @@ func (s *Server) handleCLITool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st := s.cliTools.Detect(r.Context(), tool, s.cliToolHome)
-	writeJSON(w, http.StatusOK, s.cliToolView(r, st, snippetsByID(s.publicBaseURL(r), "")[st.ID]))
+	writeJSON(w, http.StatusOK, s.cliToolView(r, st, snippetsByID(s.publicBaseURL(r), "", s.cliKeyExample(r.Context()))[st.ID]))
 }
 
 // handleCLIToolConfigure writes KeiRouter config into a specific tool.
@@ -141,7 +140,7 @@ func (s *Server) handleCLIToolConfigure(w http.ResponseWriter, r *http.Request) 
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":   true,
-		"tool": s.cliToolView(r, st, snippetsByID(s.publicBaseURL(r), "")[st.ID]),
+		"tool": s.cliToolView(r, st, snippetsByID(s.publicBaseURL(r), "", s.cliKeyExample(r.Context()))[st.ID]),
 	})
 }
 
@@ -158,7 +157,7 @@ func (s *Server) handleCLIToolRemove(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":   true,
-		"tool": s.cliToolView(r, st, snippetsByID(s.publicBaseURL(r), "")[st.ID]),
+		"tool": s.cliToolView(r, st, snippetsByID(s.publicBaseURL(r), "", s.cliKeyExample(r.Context()))[st.ID]),
 	})
 }
 
@@ -196,7 +195,7 @@ func (s *Server) cliToolView(r *http.Request, st clitools.Status, sn cliToolSnip
 	view := &cliToolSettingsView{
 		BaseURL:       st.Settings.BaseURL,
 		Model:         st.Settings.Model,
-		APIKeyHint:    maskSecret(st.Settings.APIKey),
+		APIKeyHint:    maskSecret(st.Settings.APIKey, s.keyPrefixes(context.Background())...),
 		EndpointMatch: s.isGatewayURL(r, st.Settings.BaseURL),
 	}
 	view.KeyStatus, view.KeyName = s.cliKeyStatus(r.Context(), st.Settings.APIKey)
@@ -278,15 +277,18 @@ func validateGatewayURL(raw string) (string, error) {
 }
 
 // maskSecret renders a key as "kr_AbC1…7xQ2" — enough to recognize it,
-// useless to anyone reading over a shoulder.
-func maskSecret(key string) string {
+// useless to anyone reading over a shoulder. prefixes are kept readable.
+func maskSecret(key string, prefixes ...string) string {
 	if key == "" {
 		return ""
 	}
 	prefix := ""
 	body := key
-	if strings.HasPrefix(key, crypto.KeyPrefix) {
-		prefix, body = crypto.KeyPrefix, strings.TrimPrefix(key, crypto.KeyPrefix)
+	for _, p := range prefixes {
+		// The longest match wins when one prefix starts with another.
+		if len(p) > len(prefix) && strings.HasPrefix(key, p) {
+			prefix, body = p, strings.TrimPrefix(key, p)
+		}
 	}
 	if len(body) <= 8 {
 		return prefix + "…"

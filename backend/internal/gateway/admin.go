@@ -143,6 +143,8 @@ func (s *Server) mountAdmin(r chi.Router) {
 	// Branding / white-label settings.
 	r.Get("/settings/branding", s.adminGetBranding)
 	r.Post("/settings/branding", s.adminUpdateBranding)
+	r.Get("/settings/api-key-prefix", s.adminGetKeyPrefix)
+	r.Post("/settings/api-key-prefix", s.adminUpdateKeyPrefix)
 
 	// System monitoring (CPU, memory, disk, Go runtime).
 	r.Get("/system", s.adminSystem)

@@ -15,14 +15,16 @@ import { HighlightedCode } from "../components/ui/code-block";
 import { detectLanguage } from "../lib/highlight";
 import { cn } from "@/lib/utils";
 
-// Placeholders the backend puts in manual-setup snippets.
-const KEY_PLACEHOLDER = "kr_YOUR_API_KEY";
+// Placeholder the backend puts in manual-setup snippets; the key one follows
+// the configured key prefix.
 const MODEL_PLACEHOLDER = "provider/model-id";
 
 type KeyMode = "keep" | "new" | "paste";
 
 export function CLIToolDetailPage() {
   const { toolId = "" } = useParams<{ toolId: string }>();
+  const keyPrefix = useQuery({ queryKey: ["api-key-prefix"], queryFn: () => api.keyPrefix() }).data?.prefix ?? "kr_";
+  const KEY_PLACEHOLDER = `${keyPrefix}YOUR_API_KEY`;
   const qc = useQueryClient();
   const toast = useToast();
   const askConfirm = useConfirm();
@@ -117,7 +119,7 @@ export function CLIToolDetailPage() {
     if (model.trim()) text = text.split(MODEL_PLACEHOLDER).join(model.trim());
     else if (tool && !tool.model_required) text = dropLinesWith(text, MODEL_PLACEHOLDER);
     return text;
-  }, [tool, baseUrl, gatewayURL, keyMode, pastedKey, model]);
+  }, [tool, baseUrl, gatewayURL, keyMode, pastedKey, model, KEY_PLACEHOLDER]);
   const files = useMemo(() => splitSnippet(snippetWithVars), [snippetWithVars]);
   const envVars = useMemo(() => extractEnvVars(files), [files]);
   const modelListId = useId();
@@ -336,7 +338,7 @@ export function CLIToolDetailPage() {
                   <Input
                     value={pastedKey}
                     onChange={(e) => setPastedKey(e.target.value)}
-                    placeholder="kr_…"
+                    placeholder={`${keyPrefix}…`}
                     aria-label="API key"
                     aria-invalid={pastedLooksMasked || undefined}
                     type="password"
@@ -346,7 +348,7 @@ export function CLIToolDetailPage() {
                   <p className={cn("text-[12px] leading-5", pastedLooksMasked ? "text-bad" : "text-fg-muted")}>
                     {pastedLooksMasked
                       ? "That's the masked form from the key list — paste the full key shown when it was created."
-                      : "Paste the full key (it starts with kr_). It's checked against this gateway before anything is written."}
+                      : "Paste the full key. It's checked against this gateway before anything is written."}
                   </p>
                 </div>
               )}

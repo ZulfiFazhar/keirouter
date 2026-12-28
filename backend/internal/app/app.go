@@ -134,6 +134,8 @@ func Build(ctx context.Context, cfg config.Config, log *slog.Logger, version str
 	codecs := transform.DefaultRegistry()
 
 	idSvc := identity.New(db.APIKeys(), crypto.NewKeyLookup(masterKey))
+	idSvc.UseSettings(db.Settings())
+	pii.SetKeyPrefixes(idSvc.KeyPrefixes(ctx))
 	if err := reconcileKeyLookups(ctx, idSvc, log); err != nil {
 		return nil, err
 	}

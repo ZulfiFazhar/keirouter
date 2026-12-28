@@ -1979,6 +1979,9 @@ export const api = {
   updateBranding: (patch: Partial<BrandingSettings>) =>
     request<BrandingSettings>("POST", "/settings/branding", patch),
 
+  keyPrefix: () => request<{ prefix: string }>("GET", "/settings/api-key-prefix"),
+  updateKeyPrefix: (prefix: string) => request<{ prefix: string }>("POST", "/settings/api-key-prefix", { prefix }),
+
   // Tunnel management.
   tunnelStatus: () => request<TunnelCombinedStatus>("GET", "/tunnel/status"),
   tunnelEnable: () => request<TunnelEnableResult>("POST", "/tunnel/enable"),

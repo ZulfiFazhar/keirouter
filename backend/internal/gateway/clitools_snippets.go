@@ -20,8 +20,8 @@ type cliToolSnippet struct {
 const cliKeyPlaceholder = "kr_YOUR_API_KEY"
 
 // snippetsByID indexes generateSnippets by tool id.
-func snippetsByID(baseURL, model string) map[string]cliToolSnippet {
-	list := generateSnippets(baseURL, model, "")
+func snippetsByID(baseURL, model, apiKey string) map[string]cliToolSnippet {
+	list := generateSnippets(baseURL, model, apiKey)
 	out := make(map[string]cliToolSnippet, len(list))
 	for _, sn := range list {
 		out[sn.ID] = sn

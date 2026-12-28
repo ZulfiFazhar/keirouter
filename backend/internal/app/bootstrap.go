@@ -43,7 +43,9 @@ func Bootstrap(ctx context.Context, cfg config.Config, name string) (string, err
 	if name == "" {
 		name = "default"
 	}
-	issued, err := identity.New(db.APIKeys(), crypto.NewKeyLookup(masterKey)).Create(ctx, store.DefaultTenantID, "", name)
+	idSvc := identity.New(db.APIKeys(), crypto.NewKeyLookup(masterKey))
+	idSvc.UseSettings(db.Settings())
+	issued, err := idSvc.Create(ctx, store.DefaultTenantID, "", name)
 	if err != nil {
 		return "", fmt.Errorf("bootstrap: create key: %w", err)
 	}
